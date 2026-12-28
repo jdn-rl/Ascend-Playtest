@@ -16,6 +16,6 @@ Start training from the Ascend app with **Play with Ascend**, which turns Easy A
 
 ## Updates
 
-When a newer version is out, an **Update** button appears at the top of the Ascend app and at the bottom of the in-game Home page. Press it and Ascend closes the game, installs the update and reopens. Your settings and records are kept. The app only installs files signed with Ascend's own key.
+When a newer version is out, an **Update** button appears at the top of the Ascend app and at the bottom of the in-game Home page. Press it and confirm: Rocket League closes and restarts, so finish your match first. Ascend installs the update and reopens. Your settings and records are kept. The app only installs files signed with Ascend's own key.
 
 Ascend is a fan project. It is not affiliated with or endorsed by Psyonix or Epic Games.
