@@ -1,0 +1,9 @@
+// Recorded sample rows built into each program; DefenseData.cpp reads them back. The ids are SampleData's values,
+// and a new or renamed file also goes in ascend_data's list in CMakeLists.txt.
+101 RCDATA "defense_tracks.bin"
+102 RCDATA "defense_takes.bin"
+// The reviewed aerial specials are developer-only, so a public build does not carry them.
+#if BT_DEV_BUILD
+103 RCDATA "defense_specials.bin"
+104 RCDATA "defense_focused.bin"
+#endif

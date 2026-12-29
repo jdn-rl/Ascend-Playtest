@@ -1,0 +1,10 @@
+The SSL bot of Bot Matches.
+
+1v1.onnx, 2v2.onnx, 3v3.onnx and step.onnx are "?" by Cosmic Skye, unchanged, from the policy folder of
+https://github.com/thecosmicskye/QuestionMark at commit b0d7cc577b99fe36ef2df4f33610aa34e3e5a8b8.
+They are under the GNU Affero General Public License v3.0 (LICENSE here). A build that ships them to other people has
+to meet its terms, including offering them the source of the program. The release scripts do not copy this folder.
+
+onnxruntime.dll is Microsoft's ONNX Runtime 1.32.0 (onnxruntime-win-x64-1.32.0.zip from its GitHub releases, MIT, see
+ONNXRUNTIME_LICENSE.txt). src/QuestionBot.h loads it from this folder. Git does not keep the DLL;
+tools/Get-OnnxRuntime.ps1 downloads it and checks its hash.

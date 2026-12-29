@@ -1,0 +1,5 @@
+Sensei's voice lines were generated with Kokoro-82M by hexgrad, used under the Apache License 2.0.
+https://huggingface.co/hexgrad/Kokoro-82M
+https://www.apache.org/licenses/LICENSE-2.0
+
+The recordings were trimmed, levelled and packed for Ascend by tools/voice/make_voice.py.

@@ -1,0 +1,14 @@
+/build/
+/out/
+*.user
+/*.dll
+/assets/bots/question/onnxruntime.dll
+/*.exe
+/*.pdb
+/*.exp
+/*.lib
+__pycache__/
+*.py[cod]
+.venv/
+rlbot_harness/logs/
+rlbot_harness/.runtime/
