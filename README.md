@@ -5,8 +5,8 @@
 <h1 align="center">Ascend Playtest</h1>
 
 <p align="center">
-  A free, all-in-one offline practice trainer for Rocket League on Windows.<br>
-  Built as a BakkesMod plugin with full controller, keyboard, and mouse support.
+  A practice trainer for Rocket League on Windows.<br>
+  Runs inside Free Play through BakkesMod, with controller, keyboard and mouse support.
 </p>
 
 <p align="center">
@@ -18,101 +18,106 @@
   &nbsp;&middot;&nbsp;
   <a href="#privacy">Privacy</a>
   &nbsp;&middot;&nbsp;
-  <a href="#source-code">Source Code</a>
+  <a href="#source-code">Source code</a>
 </p>
 
 <p align="center">
   <img src="screenshots/home.png" alt="Ascend Playtest in-game home menu" width="100%">
 </p>
 
-## What is Ascend?
+## About
 
-Ascend replaces static, memorized Rocket League custom training packs with varied, structured practice directly inside offline Free Play. Instead of repeating the exact same shot over and over, Ascend shuffles and mirrors setups, adds subtle shot variance, places customizable goal barriers to sharpen placement, and tracks your progress across every mode.
+Ascend is built so you do not end up memorizing a static custom training pack. It runs offline inside Free Play, shuffles and mirrors setups, adds small shot variance and puts optional barriers across the goal so you have to pick your spots. It also tracks your results across sessions.
 
-Press **F4** (or hold your controller shortcut) from the main menu or Free Play to open Ascend—no console commands required.
+Press **F4** (or hold your controller shortcut) from the main menu or Free Play to open it. No console commands needed.
 
 <table>
   <tr>
     <td width="50%" align="center">
       <img src="screenshots/striker-ingame.jpg" alt="Striker in-game with a blue goal barrier and open target corner">
-      <br><sub><strong>Striker</strong> — Adjustable goal barriers force accurate placement on every shot.</sub>
+      <br><sub>Striker in Free Play with a blue goal barrier and an open corner.</sub>
     </td>
     <td width="50%" align="center">
       <img src="screenshots/freestyle-ingame.jpg" alt="Freestyle in-game trick scoring during a flip reset">
-      <br><sub><strong>Freestyle</strong> — Live trick detection and combo scoring in Free Play.</sub>
+      <br><sub>Freestyle live trick scoring during a flip reset.</sub>
     </td>
   </tr>
 </table>
 
 ## Features
 
-### Shooting, Goal Barriers & Controller Support
+### Shooting and goal barriers
 
-- **Striker**, **Double Taps**, and **Aerial Shots** across three difficulty tiers, with shuffled and mirrored setups plus optional **Shot Variance** (retrying repeats the exact same setup and opening).
-- **Goal Barriers**: Toggle static or moving barriers (`Easy`, `Medium`, or `Hard`, with `Default` or `Realistic Keeper` sizing) that rebound misses and highlight goals.
-- **Game modes**: **Unlimited**, **Timed**, **Time Attack**, and **Survival**, with **Full** or **Realistic** boost.
-- **Shot Rotation** in Aerial Shots lets you pick exactly which setup types play (mid-wall, ground-to-air, sidewall, corner, airborne pickups, and more).
-- **Controller-first parity**: Navigate every menu, dropdown, modal, and shortcut with D-pad/sticks, shoulder buttons, and face buttons—or use keyboard and mouse.
+Striker, Double Taps and Aerial Shots each have three difficulty tiers. Setups shuffle and mirror, and Shot Variance changes each shot slightly between tries. Retrying repeats the exact same setup and goal opening.
+
+Goal Barriers block part of the net with Easy, Medium or Hard openings, either still or moving (Default or Realistic Keeper sizing). Misses rebound off the barrier, and goals light it up. You can play Unlimited, Timed, Time Attack or Survival with Full or Realistic boost. In Aerial Shots, Shot Rotation lets you pick which setup types come up: mid-wall, ground-to-air, sidewall, corner, airborne pickups and more.
+
+Everything works with a controller (D-pad, sticks, shoulder buttons and face buttons) as well as keyboard and mouse.
 
 <table>
   <tr>
     <td width="50%" align="center">
       <img src="screenshots/striker-menu.png" alt="Striker playlist settings and goal barrier preview">
-      <br><sub>Striker settings with live goal barrier preview and recent shot heatmap</sub>
+      <br><sub>Striker settings, live goal barrier preview and recent shot heatmap</sub>
     </td>
     <td width="50%" align="center">
       <img src="screenshots/aerial-controller.png" alt="Aerial Shots Shot Rotation dropdown with controller prompts">
-      <br><sub>Aerial Shots rotation picker with on-screen controller prompts</sub>
+      <br><sub>Aerial Shots rotation picker with controller prompts</sub>
     </td>
   </tr>
 </table>
 
-### Freestyle & Warmup Builder
+### Freestyle and Warmup
 
-- **Freestyle**: Pick a setup and chase your highest score across tricks like flip resets, rapid resets, mustys, ceiling shots, double taps, and pinches—complete with air-time, goal-speed, target, and no-bounce bonuses plus a personal best leaderboard.
-- **Warmup**: Chain timed blocks of **Striker**, **Double Taps**, **Aerial Shots**, **Freeplay**, **Rings**, and **Workshop** into a single pre-ranked routine, configure each block independently, save routines, and import or share them with codes.
+In Freestyle, pick a setup and go for points on a single shot. It scores flip resets, rapid resets, mustys, ceiling shots, double taps and pinches, plus bonuses for air time, goal speed, hitting the target and no-bounce goals. Best runs go onto a personal leaderboard with a breakdown of each score.
+
+Warmup strings timed blocks of Striker, Double Taps, Aerial Shots, Freeplay, Rings and Workshop into one routine before ranked. Each block keeps its own settings. You can save routines, drag blocks to reorder them and import or share them with codes.
 
 <table>
   <tr>
     <td width="50%" align="center">
       <img src="screenshots/freestyle-menu.png" alt="Freestyle best shot breakdown and leaderboard">
-      <br><sub>Freestyle score breakdown and best shots leaderboard</sub>
+      <br><sub>Freestyle score breakdown and best shots list</sub>
     </td>
     <td width="50%" align="center">
       <img src="screenshots/warmup-builder.png" alt="Warmup Builder timeline and block options">
-      <br><sub>Drag-and-drop Warmup Builder with per-block settings</sub>
+      <br><sub>Warmup Builder timeline with settings for each block</sub>
     </td>
   </tr>
 </table>
 
-### Mechanics Lab & Stats
+### Mechanics Lab and Stats
 
-- **Mechanics Lab**: Learn **5 guided mechanics** in the Playtest edition—**Speed Flip**, **Ground Dribble**, **45° Flick**, **Fast Aerial**, and **Ceiling Shot**—with **Sensei**, featuring clip previews, slow-motion step-by-step lessons, practice drills, and on-screen rep feedback.
-- **Stats**: Track shooting %, first-try %, streaks, personal records, goal-placement heatmaps, trends over 7/30/90 days or all time, and practice time across modes (with export).
+Mechanics Lab includes five guided lessons in the Playtest edition: Speed Flip, Ground Dribble, 45° Flick, Fast Aerial and Ceiling Shot. Sensei shows a clip of the move, walks you through slowed-down steps and practice drills, and checks each rep with on-screen feedback.
+
+Stats records shooting %, first-try %, streaks, personal records, goal placement heatmaps and practice time by mode. You can look at the last 7, 30 or 90 days or all time, and export your data.
 
 <table>
   <tr>
     <td width="50%" align="center">
       <img src="screenshots/mechanics-lab.png" alt="Mechanics Lab Speed Flip lesson with Sensei">
-      <br><sub>Mechanics Lab Speed Flip lesson with clip preview and step progression</sub>
+      <br><sub>Speed Flip lesson with demo clip and step list</sub>
     </td>
     <td width="50%" align="center">
       <img src="screenshots/stats.png" alt="Stats view showing shooting percentage trend and goal placement heatmap">
-      <br><sub>Shooting trend, first-try accuracy, records, and goal placement heatmap</sub>
+      <br><sub>Shooting trend, first-try rate, records and goal heatmap</sub>
     </td>
   </tr>
 </table>
 
-### Also Included
+### Other modes
 
-- **Freeplay**: Practice in any arena with search, favorites, game speed adjustment, Unlimited or Timed modes, and optional static or moving goal barriers.
-- **Rings**: Fly through generated rings inside any arena in **Classic**, **Ring Race**, or **Time Attack** mode, with three difficulties, unlimited or refill-on-ring boost, customizable ring colors, game speed, and a peripheral air-roll stick guide.
-- **Workshop**: Browse, download, favorite, and launch community Rocket League workshop maps right inside Ascend (powered by ModifyApp).
-- **Ascend App & Replays**: Switch between **Play with Ascend** (Easy Anti-Cheat off, BakkesMod on) and **Play Online** (anti-cheat on, BakkesMod closed) in one click, with optional replay tracking via Epic sign-in or a Ballchasing API key.
+Freeplay loads any arena with search, favorites, game speed control, Unlimited or Timed runs and optional still or moving goal barriers.
+
+Rings generates rings inside any arena for Classic, Ring Race or Time Attack runs. Pick from three difficulties, unlimited or refill-on-ring boost, a ring color and game speed. It also draws a peripheral air-roll stick guide.
+
+Workshop lets you browse, download, favorite and launch community Rocket League maps from ModifyApp inside Ascend.
+
+The Ascend app switches between **Play with Ascend** (Easy Anti-Cheat off, BakkesMod on) and **Play Online** (anti-cheat on, BakkesMod closed). It also has optional replay tracking if you sign in with Epic or add a ballchasing.com API key.
 
 <p align="center">
   <img src="screenshots/launcher.png" alt="Ascend desktop app launcher with Play with Ascend and Play Online cards" width="75%">
-  <br><sub>Ascend desktop app — one-click switching between offline training and online play</sub>
+  <br><sub>Ascend desktop app for switching between offline training and online play</sub>
 </p>
 
 ## Install
