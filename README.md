@@ -2,7 +2,7 @@
   <img src="screenshots/ascend-logo.png" alt="Ascend logo" width="200">
 </p>
 
-<h1 align="center">Ascend Playtest</h1>
+<h1 align="center">Ascend Training</h1>
 
 <p align="center">
   A practice trainer for Rocket League on Windows.<br>
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/home.png" alt="Ascend Playtest in-game home menu" width="100%">
+  <img src="screenshots/home.png" alt="Ascend Training in-game home menu" width="100%">
 </p>
 
 ## About
