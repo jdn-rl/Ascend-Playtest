@@ -74,7 +74,7 @@
 struct ImFontAtlas;
 namespace training { struct DeveloperTrialRow; }
 
-inline constexpr auto powerShotsVersion = "0.6.46";
+inline constexpr auto powerShotsVersion = "0.6.47";
 
 class AscendTraining final : public BakkesMod::Plugin::BakkesModPlugin,
                            public BakkesMod::Plugin::PluginWindow {
@@ -1246,7 +1246,7 @@ private:
     std::unique_ptr<ImageWrapper> promptControllerIcon_, promptKeyboardIcon_;
     std::array<std::unique_ptr<ImageWrapper>, 3> senseiFaces_; // Neutral, happy, correcting.
     std::unique_ptr<ImageWrapper> hudPlates_;
-    std::unique_ptr<ImageWrapper> trophyIcon_, fireEmojiIcon_, iceEmojiIcon_;
+    std::unique_ptr<ImageWrapper> trophyIcon_;
     std::unique_ptr<ImageWrapper> glowDot_, statsIcon_, clockIcon_, historyIcon_, infoIcon_, labIcon_, benchmarkIcon_, hudBenchmarkIcon_, ringsIcon_, hudRingsIcon_, freestyleIcon_, workshopIcon_, hudWorkshopIcon_;
     std::array<std::unique_ptr<ImageWrapper>, 2> stickIcons_;
     std::array<std::unique_ptr<ImageWrapper>, 17> playStationIcons_;

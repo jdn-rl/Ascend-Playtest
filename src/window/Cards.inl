@@ -363,26 +363,30 @@ void paintMetricIcon(ImDrawList& draw, ImVec2 origin, float size, int kind, ImU3
         draw.AddLine(c, p(20, 4), ink, thick);
         draw.AddTriangleFilled(p(16, 4), p(23, 1), p(20, 8), ink);
     } else if (kind == 2) {
-        // Lucide flame.svg (ISC), drawn as an outline to stay legible at stat size.
+        // A leaning tip with a lick on its left, as an outline to stay legible at stat size.
         draw.PathClear();
-        draw.PathLineTo(p(12, 3));
-        draw.PathBezierCurveTo(p(13, 7), p(16, 9.5f), p(18.4f, 12.6f), 8);
-        draw.PathBezierCurveTo(p(20.5f, 15.5f), p(18.3f, 21), p(12, 21), 10);
-        draw.PathBezierCurveTo(p(5.7f, 21), p(3.5f, 15.5f), p(6.1f, 11.8f), 10);
-        draw.PathBezierCurveTo(p(8.4f, 12.5f), p(10, 11.5f), p(10, 9), 8);
-        draw.PathBezierCurveTo(p(10, 6.8f), p(11, 4.3f), p(12, 3), 8);
+        draw.PathLineTo(p(13.5f, 2.5f));
+        draw.PathBezierCurveTo(p(14, 6.5f), p(19.5f, 9.2f), p(19.5f, 14.6f), 10);
+        draw.PathBezierCurveTo(p(19.5f, 18.8f), p(16.2f, 21.5f), p(12, 21.5f), 10);
+        draw.PathBezierCurveTo(p(7.8f, 21.5f), p(4.5f, 18.8f), p(4.5f, 14.6f), 10);
+        draw.PathBezierCurveTo(p(4.5f, 11.6f), p(6, 9.6f), p(7.4f, 8), 8);
+        draw.PathBezierCurveTo(p(7.8f, 9.8f), p(8.6f, 10.8f), p(9.8f, 11.2f), 6);
+        draw.PathBezierCurveTo(p(9.6f, 7.6f), p(11, 4.6f), p(13.5f, 2.5f), 8);
         draw.PathStroke(ink, false, thick);
     } else if (kind == 4) {
-        // Lucide crosshair.svg (ISC), used for Shooting %.
-        draw.AddCircle(c, size * 10.f / 24.f, ink, 32, thick);
-        draw.AddLine(p(22, 12), p(18, 12), ink, thick);
-        draw.AddLine(p(6, 12), p(2, 12), ink, thick);
-        draw.AddLine(p(12, 6), p(12, 2), ink, thick);
-        draw.AddLine(p(12, 22), p(12, 18), ink, thick);
+        // Shooting %: ticks through a small ring, with a dot in the middle.
+        draw.AddCircle(p(12, 12), size * 6.5f / 24.f, ink, 32, thick);
+        draw.AddLine(p(12, 1.8f), p(12, 7.4f), ink, thick);
+        draw.AddLine(p(12, 16.6f), p(12, 22.2f), ink, thick);
+        draw.AddLine(p(1.8f, 12), p(7.4f, 12), ink, thick);
+        draw.AddLine(p(16.6f, 12), p(22.2f, 12), ink, thick);
+        draw.AddCircleFilled(p(12, 12), size * 1.7f / 24.f, ink, 12);
     } else if (kind == 5) {
-        // Lucide zap.svg (ISC). The outline is concave, so a single convex fill distorted it.
-        draw.AddTriangleFilled(p(14, 1.5f), p(3.5f, 14), p(12.6f, 14), ink);
-        draw.AddTriangleFilled(p(10, 22.5f), p(20.5f, 10), p(11.4f, 10), ink);
+        // A flat-topped bolt, filled as two overlapping convex halves.
+        const std::array upper{p(9, 1.5f), p(17.5f, 1.5f), p(14, 8.8f), p(10.5f, 13), p(5.2f, 13)};
+        const std::array lower{p(12.5f, 8.8f), p(19.5f, 8.8f), p(7.5f, 22.5f), p(11.13f, 11)};
+        draw.AddConvexPolyFilled(upper.data(), static_cast<int>(upper.size()), ink);
+        draw.AddConvexPolyFilled(lower.data(), static_cast<int>(lower.size()), ink);
     } else if (kind == 6) {
         // Floor bounce arc
         draw.AddLine({origin.x + size * .12f, origin.y + size * .84f},
@@ -397,17 +401,15 @@ void paintMetricIcon(ImDrawList& draw, ImVec2 origin, float size, int kind, ImU3
                             {origin.x + size * .82f, origin.y + size * .48f}, ink, thick, 10);
         draw.AddCircleFilled({origin.x + size * .82f, origin.y + size * .42f}, size * .10f, ink, 12);
     } else {
-        // Lucide gauge.svg (ISC), used for Goal Speed.
-        std::array<ImVec2, 28> arc{};
-        constexpr float start = 141.f * IM_PI / 180.f;
-        constexpr float sweep = 258.f * IM_PI / 180.f;
-        for (int i = 0; i < static_cast<int>(arc.size()); ++i) {
-            const float a = start + sweep * static_cast<float>(i) / static_cast<float>(arc.size() - 1);
-            arc[i] = {c.x + std::cos(a) * size * 10.f / 24.f,
-                      c.y + std::sin(a) * size * 10.f / 24.f};
-        }
-        draw.AddPolyline(arc.data(), static_cast<int>(arc.size()), ink, false, thick);
-        draw.AddLine(p(12, 14), p(16, 10), ink, thick);
+        // Goal Speed: a half dial whose needle breaks through the rim.
+        const auto hub = p(12, 16.4f);
+        const float rim = size * 9.5f / 24.f;
+        draw.PathArcTo(hub, rim, IM_PI, IM_PI * 1.667f, 24);
+        draw.PathStroke(ink, false, thick);
+        draw.PathArcTo(hub, rim, IM_PI * 1.8f, IM_PI * 2.f, 10);
+        draw.PathStroke(ink, false, thick);
+        draw.AddTriangleFilled(p(18.8f, 6.9f), p(13.6f, 17.5f), p(10, 14.7f), ink);
+        draw.AddCircleFilled(p(11.9f, 16), size * 2.3f / 24.f, ink, 16);
     }
 }
 

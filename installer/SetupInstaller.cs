@@ -22,8 +22,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Ascend Setup")]
 [assembly: AssemblyProduct("Ascend")]
 #endif
-[assembly: AssemblyVersion("0.6.46.0")]
-[assembly: AssemblyFileVersion("0.6.46.0")]
+[assembly: AssemblyVersion("0.6.47.0")]
+[assembly: AssemblyFileVersion("0.6.47.0")]
 
 namespace AscendSetup
 {
@@ -48,7 +48,7 @@ namespace AscendSetup
 
     internal static class Program
     {
-        internal const string ProductVersion = "0.6.46";
+        internal const string ProductVersion = "0.6.47";
         internal const string BakkesModDownloadUrl = "https://bakkesmod.com/download";
 #if PLAYTEST
         internal const string ProductName = "Ascend";
@@ -598,6 +598,8 @@ namespace AscendSetup
                     throw;
                 }
 
+                RemoveRetired(dataDir);
+
                 Report(reportProgress, 100, "Installation complete.");
                 string summary = "Installed and verified " + Program.ProductName + " v" + Program.ProductVersion +
                                  " (" + assetEntries.Count + " assets) at " + dllDest + ".";
@@ -611,6 +613,21 @@ namespace AscendSetup
                     Summary = summary
                 };
             }
+        }
+
+        // Files that earlier versions installed and nothing uses now.
+        private static int RemoveRetired(string dataDir)
+        {
+            int removed = 0;
+            foreach (string name in new[] { @"Sensei\SenseiVoice.pak", @"Sensei\SenseiVoice-ATTRIBUTION.txt", @"Sensei\SenseiTalk.png",
+                "BetterTrainingFireEmoji.png", "BetterTrainingIceEmoji.png", "Twemoji-ATTRIBUTION.txt", "Lucide-LICENSE.txt", "BootstrapIcons-LICENSE.txt" })
+            {
+                string path = Path.Combine(dataDir, name);
+                if (!File.Exists(path)) continue;
+                TryDelete(path);
+                if (!File.Exists(path)) removed++;
+            }
+            return removed;
         }
 
         public static ActionResult Uninstall(string bakkesModFolder, bool removeUserData, Action<int, string> reportProgress)
@@ -703,15 +720,7 @@ namespace AscendSetup
                     File.Delete(legacyFile);
                     removedFiles++;
                 }
-                foreach (string retired in new[] { "SenseiVoice.pak", "SenseiVoice-ATTRIBUTION.txt", "SenseiTalk.png" })
-                {
-                    string path = Path.Combine(dataDir, "Sensei", retired);
-                    if (File.Exists(path))
-                    {
-                        File.Delete(path);
-                        removedFiles++;
-                    }
-                }
+                removedFiles += RemoveRetired(dataDir);
                 string legacyScore = Path.Combine(dataDir, "PowerShotsScore.wav");
                 if (File.Exists(legacyScore))
                 {
@@ -807,7 +816,7 @@ namespace AscendSetup
             foreach (string file in new[] {
                 "AscendAccent.png", "BetterTrainingCustomTraining.png", "BetterTrainingOffence.png", "BetterTrainingSettings.png",
                 "BetterTrainingLeftStick.png", "BetterTrainingRightStick.png", "BarlowSemiCondensed-Bold.ttf",
-                "BarlowSemiCondensed-SemiBold.ttf", "Barlow-OFL.txt", "Kenney-CC0.txt", "Lucide-LICENSE.txt", "BootstrapIcons-LICENSE.txt"
+                "BarlowSemiCondensed-SemiBold.ttf", "Barlow-OFL.txt", "Kenney-CC0.txt"
             })
                 if (string.Equals(relativeAsset, file, StringComparison.OrdinalIgnoreCase)) return true;
             return false;

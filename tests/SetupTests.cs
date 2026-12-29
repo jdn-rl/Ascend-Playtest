@@ -86,7 +86,11 @@ namespace AscendSetup
             }
             File.WriteAllText(dll, "older plugin");
 
+            string retired = Path.Combine(mod, @"data\Sensei\SenseiVoice.pak");
+            Directory.CreateDirectory(Path.GetDirectoryName(retired));
+            File.WriteAllText(retired, "old");
             var result = InstallerCore.Install(options, null);
+            Check(!File.Exists(retired), "removes files that are no longer used");
 #if PLAYTEST
             Check(File.ReadAllText(dll).Contains("_PLAYTEST") && File.Exists(Path.Combine(mod, @"data\Sensei\Sensei.png")), "installs the playtest plugin and its files");
             Check(File.ReadAllText(LauncherSetup.PreviousDll) == "older plugin", "backs up the existing non-playtest plugin");

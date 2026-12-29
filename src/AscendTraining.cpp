@@ -270,8 +270,6 @@ void AscendTraining::onLoad()
     keyboardIcon_ = loadMenuIcon("BetterTrainingKeyboard.png");
     mouseIcon_ = loadMenuIcon("BetterTrainingMouse.png");
     trophyIcon_ = loadMenuIcon("BetterTrainingTrophy.png", true);
-    fireEmojiIcon_ = loadMenuIcon("BetterTrainingFireEmoji.png", true);
-    iceEmojiIcon_ = loadMenuIcon("BetterTrainingIceEmoji.png");
     constexpr std::array stickFiles{"BetterTrainingLeftStick.png", "BetterTrainingRightStick.png"};
     for (std::size_t i = 0; i < stickFiles.size(); ++i) stickIcons_[i] = loadMenuIcon(stickFiles[i], true);
     constexpr std::array playStationFiles{

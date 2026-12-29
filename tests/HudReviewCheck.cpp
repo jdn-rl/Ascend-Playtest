@@ -71,7 +71,6 @@ struct UiReviewRunner {
         p.hudWorkshopIcon_ = load("Workshop.png");
         p.hudBenchmarkIcon_ = load("BetterTrainingBenchmark.png");
         p.trophyIcon_ = load("BetterTrainingTrophy.png");
-        p.fireEmojiIcon_ = load("BetterTrainingFireEmoji.png");
         p.playStationIcons_[2] = load("KenneyPlayStation/playstation5_button_options.png");
     }
 
