@@ -42,7 +42,6 @@ enum class Tone : std::uint8_t { plain, good, fix };
 
 struct Line {
     std::string words;      // May contain control tokens, see MechanicsLabText.h.
-    const char* spoken = nullptr; // What his voice says instead, when the words carry a measured number.
     Tone tone = Tone::plain;
 };
 
@@ -116,7 +115,7 @@ constexpr bool hasSide(Mechanic m)
 
 class Tutor {
 public:
-    static constexpr float slowReplay = .35f, demoTail = .55f, resultSeconds = .9f, longestLook = 4.5f, settle = .6f;
+    static constexpr float slowReplay = .35f, demoTail = .55f, resultSeconds = .9f, settle = .6f;
     static constexpr float missedShotSeconds = 1.5f; // Long enough to see where the ball went. What went wrong stays up after it.
     static constexpr float missedHorseSeconds = 4.f; // Time to ask Sensei to show it.
     static constexpr float offerSeconds = 4.f;       // Then the next step opens by itself.
@@ -300,8 +299,6 @@ public:
     unsigned missing() const { return bindsFor(mechanic_) & ~bound_; }
     // How far the stick is from where it should be, 0 to 2.
     void hearStick(float off) { off_ = off; }
-    // Whether Sensei's voice is still on a line. The last look at a rep waits for him.
-    void hear(bool speaking) { speaking_ = speaking; }
 
     Events takeEvents() { return std::exchange(events_, {}); }
 
@@ -374,12 +371,12 @@ public:
         }
         case Scene::result:
             // A new line would cut him off, so let him finish when one is coming.
-            if (next_ || outside_ || (time_ >= lookSeconds() && !(speaking_ && time_ < longestLook && newLineNext()))) afterRep(progress);
+            if (next_ || outside_ || time_ >= lookSeconds()) afterRep(progress);
             break;
         case Scene::offer:
             if (pressed) answer(true, progress);
             else if (repeated) answer(false, progress);
-            else if (movesOnIn() == 0.f && !speaking_) answer(true, progress);
+            else if (movesOnIn() == 0.f) answer(true, progress);
             break;
         default: break;
         }
@@ -445,21 +442,16 @@ private:
     }
     bool missedShot() const { return rule().ball && !report_.results.empty() && !report_.clean(); }
     float lookSeconds() const { return !missedShot() ? resultSeconds : mode_ == Mode::horse ? missedHorseSeconds : missedShotSeconds; }
-    bool newLineNext() const
-    {
-        return mode_ == Mode::horse || (misses_ && misses_ % missesBeforeDemo == 0)
-            || (mode_ == Mode::lesson && report_.clean() && towards_ >= rule().reps);
-    }
     void enter(Scene scene) { scene_ = scene; time_ = 0.f; next_ = false; }
-    void say(std::string words, Tone tone = Tone::plain, const char* spoken = nullptr)
+    void say(std::string words, Tone tone = Tone::plain)
     {
         if (words != line_.words) ++lineCount_;
-        line_ = {std::move(words), spoken, tone};
+        line_ = {std::move(words), tone};
         lineAge_ = 0.f;
     }
 
 public:
-    // What Sensei says about one missing bind. Air roll keeps its recorded line.
+    // What Sensei says about one missing bind. Air roll has its own line.
     static std::string bindLineFor(unsigned bind)
     {
         return bind == bindRoll ? std::string(text::bindLine) : std::string("You need a ") + text::bindName(bind) + text::bindOther;
@@ -571,7 +563,6 @@ private:
 
     void waitForPlayer(std::string words, Tone tone = Tone::plain)
     {
-        const char* spoken = words == line_.words ? line_.spoken : nullptr;
         slow_ = false;
         neutral_ = 0.f;
         outside_ = false;
@@ -582,7 +573,7 @@ private:
         ease_ = 1.f;
         off_ = 0.f;
         enter(Scene::ready);
-        say(std::move(words), tone, spoken);
+        say(std::move(words), tone);
     }
 
     void finishRep(Progress& progress)
@@ -600,7 +591,7 @@ private:
         if (full) ++entry.attempts;
         if (mode_ == Mode::horse) {
             if (report_.clean()) { ++matched_; ++entry.clean; say(text::horseMatched[(matched_ - 1) % text::horseMatched.size()], Tone::good); }
-            else { ++letters_; say(whyMissed(), Tone::fix, text::check(report_.firstFault()->check).spoken); }
+            else { ++letters_; say(whyMissed(), Tone::fix); }
             events_.save = true;
             return;
         }
@@ -625,7 +616,7 @@ private:
             if (full) clean_ = towards_ = 0; // The full mechanic is judged in a row.
             // Too fast for now: the hard steps drop back one speed.
             if (rule().slowStart && misses_ % missesBeforeDemo == 0 && towards_) --towards_;
-            say(whyMissed(), Tone::fix, text::check(report_.firstFault()->check).spoken);
+            say(whyMissed(), Tone::fix);
         }
         events_.save = true;
     }
@@ -693,8 +684,8 @@ private:
             last_ = drill_ == drills.back();
             events_.reset = true;
             enter(Scene::offer);
-            // The closing line names the mechanic. His recording of it doesn't.
-            if (last_) say(text::closing(mechanic_), Tone::good, text::offerLast);
+            // The closing line names the mechanic.
+            if (last_) say(text::closing(mechanic_), Tone::good);
             else say(rule().kind == Kind::full ? text::offerFull
                 : rule().kind == Kind::scenario && drill_ != Drill::beatClock && drill_ != Drill::rollBall ? text::offerScenario : text::offerStep, Tone::good);
             return;
@@ -756,7 +747,7 @@ private:
     bool asked_ = false;
     bool walking_ = false, next_ = false;
     bool idle_ = false; // The last rep went by without an air roll.
-    bool slow_ = false, passed_ = false, last_ = false, outside_ = false, mirrored_ = false, speaking_ = false, reviewing_ = false;
+    bool slow_ = false, passed_ = false, last_ = false, outside_ = false, mirrored_ = false, reviewing_ = false;
 };
 
 } // namespace ascend::lab

@@ -1,7 +1,7 @@
 #pragma once
 
 // Sensei's lines as the player can rewrite them. Every place that shows or says a line asks the book for the
-// player's version first, so a rewritten line never comes with its old words or its old recording.
+// player's version first, so a rewritten line never comes with its old words.
 //
 // A line is named by its text in MechanicsLabText.h. The file also keeps a short id, so an edit survives a
 // later rewrite of that default text.
@@ -31,7 +31,6 @@ struct LineInfo {
     int group = 0;        // Into lineGroups().
     std::string about;    // Where the player hears it.
     std::string original; // May hold {control} words, and %d where a measured number goes.
-    std::string spoken;   // What the recording says, when the subtitle carries a number.
 };
 
 inline const std::vector<std::string>& lineGroups()
@@ -51,9 +50,9 @@ inline const std::vector<LineInfo>& lineCatalog()
         constexpr int feedback = mechanicCount, praise = mechanicCount + 1, talk = mechanicCount + 2, horse = mechanicCount + 3;
         std::vector<LineInfo> all;
         // A line used twice is listed once: one edit changes both.
-        const auto add = [&](std::string id, int group, std::string about, std::string original, const char* spoken = nullptr) {
+        const auto add = [&](std::string id, int group, std::string about, std::string original) {
             if (original.empty() || std::ranges::any_of(all, [&](const LineInfo& line) { return line.original == original; })) return;
-            all.push_back({std::move(id), group, std::move(about), std::move(original), spoken ? spoken : ""});
+            all.push_back({std::move(id), group, std::move(about), std::move(original)});
         };
         for (int m = 0; m < static_cast<int>(mechanicCount); ++m) {
             add("why/" + std::to_string(m), m, "When the mechanic's page opens", text::mechanics[static_cast<std::size_t>(m)].why);
@@ -68,7 +67,7 @@ inline const std::vector<LineInfo>& lineCatalog()
         }
         for (int i = 1; i <= static_cast<int>(lastCheck); ++i) {
             const auto check = text::check(static_cast<Check>(i));
-            add("check/" + std::to_string(i), feedback, std::string("After a rep: ") + check.chip, check.advice, check.spoken);
+            add("check/" + std::to_string(i), feedback, std::string("After a rep: ") + check.chip, check.advice);
         }
         const auto list = [&](const char* id, int group, const char* about, const auto& words) {
             int n = 0;
@@ -87,7 +86,6 @@ inline const std::vector<LineInfo>& lineCatalog()
         add("sideRollLine", talk, "Choosing a side for the air roll lesson", text::sideRollLine);
         add("offerStep", talk, "A step is finished", text::offerStep);
         add("offerFull", talk, "The mechanic is learned", text::offerFull);
-        add("offerLast", talk, "The last step is finished", text::offerLast);
         add("offerScenario", talk, "A situation is won", text::offerScenario);
         add("horseRules", horse, "The H-O-R-S-E page opens", text::horseRules);
         for (std::size_t i = 0; i < horseShots.size(); ++i) add("horseCall/" + std::to_string(i), horse, "Calling a shot", Tutor::horseCall(horseShots[i]));
@@ -297,7 +295,7 @@ public:
         return words;
     }
 
-    // Whether these words are one of the player's own lines, which only a Windows voice can read.
+    // Whether these words are one of the player's own added lines.
     bool isAdded(std::string_view words) const
     {
         std::lock_guard lock(mutex_);
@@ -456,19 +454,6 @@ public:
         return std::nullopt;
     }
     std::string shown(std::string_view words) const { return edit(words).value_or(std::string(words)); }
-
-    // The player's version of the line a recording belongs to, made ready for a voice. Empty for his own lines.
-    std::optional<std::string> forRecording(std::string_view recording) const
-    {
-        std::lock_guard lock(mutex_);
-        if (edits_.empty()) return std::nullopt;
-        for (const auto& [original, mine] : edits_) {
-            const auto* line = findLine(original);
-            if (text::voiced(original) == recording || (line && !line->spoken.empty() && text::voiced(line->spoken) == recording))
-                return text::voiced(mine.words);
-        }
-        return std::nullopt;
-    }
 
     // What he said lately, so the player can find a line without knowing where it lives. Newest first.
     void heard(std::string_view words)

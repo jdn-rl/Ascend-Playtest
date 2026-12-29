@@ -703,6 +703,15 @@ namespace AscendSetup
                     File.Delete(legacyFile);
                     removedFiles++;
                 }
+                foreach (string retired in new[] { "SenseiVoice.pak", "SenseiVoice-ATTRIBUTION.txt", "SenseiTalk.png" })
+                {
+                    string path = Path.Combine(dataDir, "Sensei", retired);
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                        removedFiles++;
+                    }
+                }
                 string legacyScore = Path.Combine(dataDir, "PowerShotsScore.wav");
                 if (File.Exists(legacyScore))
                 {

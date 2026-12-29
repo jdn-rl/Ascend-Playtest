@@ -457,7 +457,7 @@ if (pausedTraining || now < session.briefingCameraDeadline) return;
 struct Piece { std::string words; std::optional<lab::Control> control; bool space = true; float width = 0.f; };
 const float size = 1.28f * scale, rowHeight = 26.f * scale;
 const float space = textSize("a b", size).X - textSize("ab", size).X;
-const std::string line = senseiVoice_.lines().shown(tutor.line().words); // The player's words, if they rewrote it.
+const std::string line = senseiLines_.shown(tutor.line().words); // The player's words, if they rewrote it.
 std::vector<Piece> pieces;
 {
     bool gap = true; // A space goes before the next piece.
@@ -537,8 +537,7 @@ const float nameScale = .94f * scale, nameHeight = 19.f * scale;
 }
 // His line clears once it is read while the player is driving. Anything held keeps it.
 const float age = tutor.lineAge();
-const bool speaking = senseiVoice_.speaking();
-const float shown = line.empty() ? 0.f : std::min(age / .16f, 1.f) * (scene == lab::Scene::moving && !speaking
+const float shown = line.empty() ? 0.f : std::min(age / .16f, 1.f) * (scene == lab::Scene::moving
     ? std::clamp((lab::Tutor::reading(line) + 1.5f - age) / .35f, 0.f, 1.f) : 1.f);
 float widest = textSize(lab::text::speaker, nameScale, false, bold).X;
 for (const auto& row : rows) widest = std::max(widest, row.width);
@@ -564,20 +563,12 @@ if (shown > 0.f) {
     if (coached) {
         const float face = y + bubbleHeight - portrait;
         drawPlate(left, face, portrait, portrait, scale, palette.accent, .12f, shown);
-        // Only his mouth changes while the voice plays, a little at a time.
-        const float mouth = speaking ? ascend::lab::mouthOpen(age) : 0.f;
-        const int mood = tone == lab::Tone::good ? 2 : tone == lab::Tone::fix ? 3 : 0;
+        const int mood = tone == lab::Tone::good ? 1 : tone == lab::Tone::fix ? 2 : 0;
         auto* image = senseiFaces_[static_cast<std::size_t>(mood)].get();
         const auto source = image->GetSizeF();
         canvas.SetColor(255, 255, 255, 255);
         canvas.SetPosition(Vector2F{left + 4.f * scale, face + 4.f * scale});
         canvas.DrawTile(image, portrait - 8.f * scale, portrait - 8.f * scale, 0, 0, source.X, source.Y, LinearColor{1.f, 1.f, 1.f, shown}, 0, 2);
-        if (mouth > .02f) {
-            auto* open = senseiFaces_[1].get();
-            const auto all = open->GetSizeF();
-            canvas.SetPosition(Vector2F{left + 4.f * scale, face + 4.f * scale});
-            canvas.DrawTile(open, portrait - 8.f * scale, portrait - 8.f * scale, 0, 0, all.X, all.Y, LinearColor{1.f, 1.f, 1.f, shown * mouth}, 0, 2);
-        }
         const float point = face + portrait * .5f;
         auto skin = canvasColor(frame == HudPlateTone::neutral ? palette.panel : training::blendColor(palette.panel, tint, .26f));
         skin.A *= shown;

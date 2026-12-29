@@ -219,7 +219,7 @@ foreach ($file in $soundAssets) {
         Destination = (Join-Path (Join-Path $data 'BetterTrainingMenuSounds') $file)
     })
 }
-# Sensei's voice and faces, and the clip of each mechanic.
+# Sensei's faces, and the clip of each mechanic.
 foreach ($folder in @('Sensei', 'MechanicsLab')) {
     $files = @(Get-ChildItem -LiteralPath (Join-Path $assetsRoot $folder) -File -ErrorAction SilentlyContinue)
     if ($files.Count -eq 0) {

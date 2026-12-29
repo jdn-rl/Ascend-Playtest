@@ -1298,16 +1298,14 @@ void words()
         const auto c = text::check(static_cast<Check>(i));
         check(*c.chip && *c.advice, "every check has advice: " + std::to_string(i));
         inspect(c.advice);
-        check((std::string_view(c.advice).find("%d") != std::string_view::npos) == (c.spoken != nullptr), "a line with a number has a spoken version");
     }
 }
 
-// Everything Sensei can say out loud, once each. tools/voice/make_voice.py reads this list.
-std::vector<std::string> voiceLines()
+// Everything Sensei can say, once each.
+std::vector<std::string> sayings()
 {
     std::vector<std::string> lines;
     const auto add = [&](std::string words) {
-        words = text::voiced(std::move(words));
         if (!words.empty() && std::ranges::find(lines, words) == lines.end()) lines.push_back(std::move(words));
     };
     for (int m = 0; m < static_cast<int>(mechanicCount); ++m)
@@ -1317,28 +1315,26 @@ std::vector<std::string> voiceLines()
         }
     for (int i = 1; i <= static_cast<int>(lastCheck); ++i) {
         const auto c = text::check(static_cast<Check>(i));
-        add(c.spoken ? c.spoken : c.advice);
+        add(c.advice);
     }
     for (const auto* line : text::praise) add(line);
     for (const auto* line : text::scenarioPraise) add(line);
     for (const auto* line : text::versusPraise) add(line);
     for (const auto* line : text::horseMatched) add(line);
     for (const auto* line : {text::faster, text::fullSpeed, text::bindLine, text::sideLine, text::sideRollLine, text::offerStep, text::offerFull,
-                             text::offerScenario, text::offerLast, text::tooFar,
+                             text::offerScenario, text::tooFar,
                              text::horseTurn, text::horseLost, text::horseWon, text::horsePerfect, text::welcome, text::allLearned, text::horseRules}) add(line);
     for (const auto& mechanic : text::mechanics) add(mechanic.why);
     for (const auto& shot : horseShots) add(Tutor::horseCall(shot));
     return lines;
 }
 
-// The player's rewritten lines: every spoken line can be found, edits survive, and a failed save says so.
+// The player's rewritten lines: every line he says can be found, edits survive, and a failed save says so.
 void lineBook()
 {
     const auto& all = lineCatalog();
-    for (const auto& said : voiceLines())
-        check(std::ranges::any_of(all, [&](const LineInfo& line) {
-            return text::voiced(line.original) == said || (!line.spoken.empty() && text::voiced(line.spoken) == said);
-        }), "editable: " + said);
+    for (const auto& said : sayings())
+        check(std::ranges::find(all, said, &LineInfo::original) != all.end(), "editable: " + said);
     for (const auto& line : all) {
         check(std::ranges::count(all, line.id, &LineInfo::id) == 1 && std::ranges::count(all, line.original, &LineInfo::original) == 1, "listed once: " + line.id);
         check(line.group >= 0 && line.group < static_cast<int>(lineGroups().size()), "in a group: " + line.id);
@@ -1363,10 +1359,8 @@ void lineBook()
         std::string number = early.advice;
         number.replace(number.find("%d"), 2, "90");
         check(book.shown(number) == "Early by 90. Wait.", "the measured number goes into the player's words");
-        check(book.forRecording(text::voiced(plain)) == text::voiced(mine), "a rewritten line has no old recording");
-        check(book.forRecording(text::voiced(early.spoken)).has_value(), "nor does the spoken version of a numbered line");
-        check(!book.forRecording(text::voiced(text::praise[1])), "other lines keep theirs");
-        check(book.restore(plain) && book.shown(plain) == plain && !book.forRecording(text::voiced(plain)), "restore brings his line back");
+        check(book.shown(text::praise[1]) == text::praise[1], "other lines keep theirs");
+        check(book.restore(plain) && book.shown(plain) == plain, "restore brings his line back");
         check(book.restoreAll() && !book.edits(), "everything can be restored");
     }
     {
@@ -1507,16 +1501,8 @@ void tree()
     }
 }
 
-int main(int argc, char** argv)
+int main()
 {
-    if (argc > 1 && std::string_view(argv[1]) == "--voice-lines") {
-        // To the named file, or to the console.
-        std::ofstream file;
-        if (argc > 2) file.open(argv[2]);
-        std::ostream& out = argc > 2 ? file : std::cout;
-        for (const auto& line : voiceLines()) out << line << '\n';
-        return out.good() ? 0 : 1;
-    }
     tree();
     detectors();
     replayDemos();

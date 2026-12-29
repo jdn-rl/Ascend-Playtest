@@ -133,7 +133,6 @@ void AscendTraining::OnClose()
     sideMouseNavigation_ = 0;
     bindingCapture_ = BindingCapture::none;
     labClip_.close();
-    if (!view_.labRunning) senseiVoice_.hush();
 }
 
 void AscendTraining::LoadTrainingNotes()
@@ -823,7 +822,6 @@ void AscendTraining::Render()
             mechanicsLab_.menu.page = ascend::lab::Session::Page::path;
             mechanicsLab_.menu.turn = 0.f;
             mechanicsLab_.menu.row = -1;
-            if (!progress.labRunning) senseiVoice_.hush();
             return;
         }
         rememberHomeRow();

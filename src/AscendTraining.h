@@ -37,6 +37,7 @@
 #include "FreestyleSetups.h"
 #include "Workshop.h"
 #include "MechanicsLabStudio.h"
+#include "MechanicsLabLines.h"
 #include "MediaClip.h"
 #include "FreeplayTraining.h"
 #include "RingsGhost.h"
@@ -235,8 +236,6 @@ private:
         int menuVolume = 100;
         bool menuAnimations = true;
         unsigned favorites = 0;
-        bool senseiVoice = true; // Off leaves Sensei's subtitles and their soft sound.
-        int senseiVolume = 80;
         int labPrompts = -1; // The lessons' button prompts: 0 controller, 1 keyboard, -1 whatever was used last.
         int shotVariance = 100; // Percentage of each shot's screened variance bounds. Zero plays the authored setup.
         int minShotSpeed = 0;   // km/h a goal needs in Striker, Double Taps and Aerial Shots; see minShotSpeeds.
@@ -673,7 +672,7 @@ private:
     // The UI and game callbacks exchange values here. Game wrappers stay on the
     // game thread, including while the player is in a menu.
     ascend::lab::Session mechanicsLab_{};
-    ascend::media::Voice senseiVoice_;
+    ascend::lab::LineBook senseiLines_; // The player's rewritten lines.
     std::vector<std::uint8_t> labClipPixels_;
     ascend::media::Clip labClip_;                       // The mechanic preview that is on screen.
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> labClipTexture_;
@@ -1245,7 +1244,7 @@ private:
     std::unique_ptr<ImageWrapper> hudStrikerIcon_, hudDoubleIcon_, hudAerialIcon_, hudGroundIcon_, hudFreeplayIcon_, hudWarmupIcon_, hudLabIcon_;
     std::array<std::unique_ptr<ImageWrapper>, 2> labStick_; // The well and the cap of the Lab's thumbstick.
     std::unique_ptr<ImageWrapper> promptControllerIcon_, promptKeyboardIcon_;
-    std::array<std::unique_ptr<ImageWrapper>, 4> senseiFaces_; // Neutral, talking, happy, correcting.
+    std::array<std::unique_ptr<ImageWrapper>, 3> senseiFaces_; // Neutral, happy, correcting.
     std::unique_ptr<ImageWrapper> hudPlates_;
     std::unique_ptr<ImageWrapper> trophyIcon_, fireEmojiIcon_, iceEmojiIcon_;
     std::unique_ptr<ImageWrapper> glowDot_, statsIcon_, clockIcon_, historyIcon_, infoIcon_, labIcon_, benchmarkIcon_, hudBenchmarkIcon_, ringsIcon_, hudRingsIcon_, freestyleIcon_, workshopIcon_, hudWorkshopIcon_;

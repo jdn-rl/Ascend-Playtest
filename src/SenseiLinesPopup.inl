@@ -6,7 +6,7 @@
 {
     namespace lab = ascend::lab;
     auto& editor = mechanicsLab_.menu.editor;
-    auto& book = senseiVoice_.lines();
+    auto& book = senseiLines_;
     constexpr const char* title = "Sensei Lines##modal";
     constexpr const char* sample = "40"; // Stands for the measured number in a preview.
 
@@ -397,11 +397,10 @@
                 dl->AddRectFilled({top.x - 8.f, top.y - 5.f}, {top.x + width + 8.f, top.y + height + 5.f},
                                   color(cardTint(theme, .22f)), cornerRounding(theme, 8.f));
 
-            // His part of the row: where the line is heard, and what can be done with it.
+            // His part of the row: where the line is used, and what can be done with it.
             {
                 struct Act { const char* label; float wide; bool on; };
                 const std::array acts{
-                    Act{"Play###play", 64.f, isLine && ascend::media::senseiSpeaks},
                     Act{"Add Line###add", 92.f, isLine && !row.isNew},
                     Act{"Restore###restore", 84.f, edited},
                     Act{row.isAdded ? "Delete###cut" : marked ? "Keep###cut" : "Remove###cut", 88.f, isLine},
@@ -418,7 +417,7 @@
                 for (std::size_t i = 0; i < acts.size(); ++i) {
                     if (!acts[i].on) continue;
                     ImGui::SetCursorScreenPos({x, top.y});
-                    const bool selected = i == 3 && marked;
+                    const bool selected = i == 2 && marked;
                     if (selected) {
                         ImGui::PushStyleColor(ImGuiCol_Button, tinted(theme, theme.selection));
                         ImGui::PushStyleColor(ImGuiCol_Text, selectedInk(theme));
@@ -428,21 +427,12 @@
                     x += acts[i].wide + 6.f;
                     if (!pressed) continue;
                     if (i == 0) {
-                        const float volume = std::max(settings.senseiVolume, 20) / 100.f; // Asked for, so heard even when he is off.
-                        const auto words = typed(draft);
-                        const auto recording = row.isAdded ? std::string{}
-                            : lab::text::voiced(row.line->spoken.empty() ? row.line->original : row.line->spoken);
-                        if (!row.isAdded && words == row.line->original && senseiVoice_.pack().has(recording))
-                            senseiVoice_.record(recording, volume);
-                        else senseiVoice_.speak(lab::text::voiced(lab::withNumber(words, sample)), volume);
-                    } else if (i == 1) {
                         addRequest = {row.anchor, row.number};
-                    } else if (i == 2) {
+                    } else if (i == 1) {
                         book.restore(row.line->original);
                         draft.text = row.line->original;
                         undone = true;
                         if (editor.problemRow == row.key) editor.problemRow.clear();
-                        senseiVoice_.hush();
                     } else if (row.isNew) {
                         dropRequest = undone = true;
                     } else if (row.isAdded) {
@@ -554,7 +544,6 @@
         const bool saveFailed = !book.saved();
         const std::string status = saveFailed ? "Could not save the file, so this only lasts until you close the game."
             : book.damaged() ? "Some saved lines could not be read. The old file is kept as a .bak copy."
-            : senseiVoice_.speechFailed() ? "Windows has no speech voice here, so changed lines are subtitles only."
             : "Line changes apply now. Step changes are saved as requests.";
         const float retryWide = saveFailed ? 150.f : 0.f;
         constexpr float arrowWide = 40.f, arrowsWide = 2.f * arrowWide + 6.f;
@@ -574,7 +563,6 @@
                     book.restoreAll();
                     editor.drafts.clear();
                     editor.active.clear();
-                    senseiVoice_.hush();
                 }
             }
         }
@@ -596,7 +584,6 @@
                 editor.drafts.clear();
                 editor.active.clear();
                 editor.confirmRestoreAll = false;
-                senseiVoice_.hush();
             }
         }
         ImGui::SetCursorScreenPos({at.x + wide - doneWide, at.y});

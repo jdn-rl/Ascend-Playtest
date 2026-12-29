@@ -16,6 +16,7 @@ BakkesMod or Rocket League. The GNU General Public License still applies to Asce
 ## What this license doesn't cover
 
 - Rocket League art, including the rank emblems, belongs to Psyonix.
-- Files taken from other projects keep their own licenses, which are included next to them.
+- Code, icons, fonts and bots taken from other projects keep their own licenses. Those license files are in the
+  `third_party` and `assets` folders.
 - `src/QuestionBot.h` follows the "?" bot by Cosmic Skye and is under the GNU Affero General Public License
   version 3 ([assets/bots/question/LICENSE](assets/bots/question/LICENSE)).

@@ -81,7 +81,7 @@
     {
         const auto file = std::filesystem::temp_directory_path() / "AscendUiReviewLines.txt";
         std::filesystem::remove(file);
-        auto& book = plugin.senseiVoice_.lines();
+        auto& book = plugin.senseiLines_;
         book.load(file);
         const std::string intro = ascend::lab::text::step(ascend::lab::fullDrill(Mechanic::halfFlip)).intro[0];
         const std::string opening = ascend::lab::text::step(ascend::lab::drillsFor(Mechanic::halfFlip).front()).intro[0];

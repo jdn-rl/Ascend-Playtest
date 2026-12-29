@@ -6,7 +6,7 @@
     reset();
     p.progress_.playlist.stop();
     p.hudLabIcon_ = std::make_unique<ImageWrapper>(hudstub::world().assets / "BetterTrainingLab.png", true, false);
-    constexpr std::array faces{"Sensei/SenseiNeutral.png", "Sensei/SenseiTalk.png", "Sensei/SenseiHappy.png", "Sensei/SenseiFix.png"};
+    constexpr std::array faces{"Sensei/SenseiNeutral.png", "Sensei/SenseiHappy.png", "Sensei/SenseiFix.png"};
     p.labStick_[0] = std::make_unique<ImageWrapper>(hudstub::world().assets / "MechanicsLabStick/Well.png", true, false);
     p.labStick_[1] = std::make_unique<ImageWrapper>(hudstub::world().assets / "MechanicsLabStick/Cap.png", true, false);
     for (std::size_t i = 0; i < faces.size(); ++i) p.senseiFaces_[i] = std::make_unique<ImageWrapper>(hudstub::world().assets / faces[i], true, false);

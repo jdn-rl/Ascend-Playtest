@@ -316,7 +316,7 @@ struct UiReviewRunner {
         plugin.freestyleIcon_ = image("Freestyle.png");
         plugin.workshopIcon_ = image("Workshop.png");
         plugin.scoreFont_ = image(training::score::atlas::filename);
-        constexpr std::array faces{"Sensei/SenseiNeutral.png", "Sensei/SenseiTalk.png", "Sensei/SenseiHappy.png", "Sensei/SenseiFix.png"};
+        constexpr std::array faces{"Sensei/SenseiNeutral.png", "Sensei/SenseiHappy.png", "Sensei/SenseiFix.png"};
         for (std::size_t i = 0; i < faces.size(); ++i) plugin.senseiFaces_[i] = image(faces[i]);
         plugin.benchmarkIcon_ = image("BetterTrainingBenchmark.png");
         plugin.keyboardIcon_ = image("BetterTrainingKeyboard.png");

@@ -2,16 +2,12 @@
 
 #include <algorithm>
 #include <cstring>
-#include <fstream>
 
 #include <Windows.h>
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
-#include <sapi.h>
-#include <shlwapi.h>
 #include <wrl/client.h>
-#include <xaudio2.h>
 
 namespace ascend::media {
 namespace {
@@ -35,7 +31,6 @@ struct Platform {
 };
 
 constexpr auto videoStream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
-constexpr auto audioStream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
 
 ComPtr<IMFMediaType> typeOf(const GUID& major, const GUID& sub)
 {
@@ -70,29 +65,6 @@ bool copyPicture(IMFSample& sample, LONG stride, unsigned width, unsigned height
     return length >= rows;
 }
 
-// Windows' speech voice, an English man if there is one.
-ComPtr<ISpVoice> windowsVoice()
-{
-    ComPtr<ISpVoice> speech;
-    if (FAILED(CoCreateInstance(__uuidof(SpVoice), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&speech)))) return {};
-    ComPtr<ISpObjectTokenCategory> voices;
-    ComPtr<IEnumSpObjectTokens> found;
-    ComPtr<ISpObjectToken> token;
-    if (SUCCEEDED(CoCreateInstance(__uuidof(SpObjectTokenCategory), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&voices)))
-        && SUCCEEDED(voices->SetId(SPCAT_VOICES, FALSE)) && SUCCEEDED(voices->EnumTokens(L"Language=409", L"Gender=Male", &found))
-        && found && found->Next(1, &token, nullptr) == S_OK)
-        speech->SetVoice(token.Get());
-    return speech;
-}
-
-std::wstring wide(const std::string& words)
-{
-    const int length = MultiByteToWideChar(CP_UTF8, 0, words.data(), static_cast<int>(words.size()), nullptr, 0);
-    std::wstring result(static_cast<std::size_t>(std::max(length, 0)), L'\0');
-    if (length > 0) MultiByteToWideChar(CP_UTF8, 0, words.data(), static_cast<int>(words.size()), result.data(), length);
-    return result;
-}
-
 } // namespace
 
 bool available()
@@ -100,43 +72,6 @@ bool available()
     static const bool found = LoadLibraryExW(L"mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)
         && LoadLibraryExW(L"mfreadwrite.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     return found;
-}
-
-std::optional<Sound> decodeSound(std::span<const std::byte> file)
-{
-    const Platform platform;
-    if (!platform.media || file.empty()) return {};
-    ComPtr<IStream> memory;
-    memory.Attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(file.data()), static_cast<UINT>(file.size())));
-    ComPtr<IMFByteStream> bytes;
-    ComPtr<IMFSourceReader> reader;
-    if (!memory || FAILED(MFCreateMFByteStreamOnStream(memory.Get(), &bytes))) return {};
-    if (ComPtr<IMFAttributes> about; SUCCEEDED(bytes.As(&about))) about->SetString(MF_BYTESTREAM_CONTENT_TYPE, L"audio/mpeg");
-    if (FAILED(MFCreateSourceReaderFromByteStream(bytes.Get(), nullptr, &reader))) return {};
-    const auto wanted = typeOf(MFMediaType_Audio, MFAudioFormat_PCM);
-    if (!wanted || FAILED(wanted->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16)) || FAILED(reader->SetCurrentMediaType(audioStream, nullptr, wanted.Get()))) return {};
-    ComPtr<IMFMediaType> actual;
-    UINT32 rate = 0, channels = 0;
-    if (FAILED(reader->GetCurrentMediaType(audioStream, &actual)) || FAILED(actual->GetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, &rate))
-        || FAILED(actual->GetUINT32(MF_MT_AUDIO_NUM_CHANNELS, &channels)) || !rate || !channels) return {};
-    Sound sound;
-    sound.rate = rate;
-    for (;;) {
-        DWORD flags = 0;
-        ComPtr<IMFSample> sample;
-        if (FAILED(reader->ReadSample(audioStream, 0, nullptr, &flags, nullptr, &sample))) return {};
-        if (sample) {
-            ComPtr<IMFMediaBuffer> buffer;
-            BYTE* data = nullptr;
-            DWORD length = 0;
-            if (FAILED(sample->ConvertToContiguousBuffer(&buffer)) || FAILED(buffer->Lock(&data, nullptr, &length))) return {};
-            const auto* values = reinterpret_cast<const std::int16_t*>(data);
-            for (DWORD i = 0; i < length / 2; i += channels) sound.samples.push_back(values[i]);
-            buffer->Unlock();
-        }
-        if (flags & MF_SOURCE_READERF_ENDOFSTREAM) break;
-    }
-    return sound.samples.empty() ? std::nullopt : std::optional{std::move(sound)};
 }
 
 // ---- Clips ----
@@ -247,182 +182,6 @@ void Clip::run(std::filesystem::path file)
         fresh_ = true;
         seconds_ = static_cast<float>(static_cast<double>(time) * 1e-7);
     }
-}
-
-// ---- Voice ----
-
-std::uint64_t VoicePack::hash(std::string_view words)
-{
-    std::uint64_t value = 0xcbf29ce484222325ull;
-    for (const unsigned char c : words) value = (value ^ c) * 0x100000001b3ull;
-    return value;
-}
-
-bool VoicePack::load(const std::filesystem::path& file)
-{
-    lines_.clear();
-    file_ = file;
-    std::ifstream input(file, std::ios::binary | std::ios::ate);
-    const auto size = input ? static_cast<std::uint64_t>(input.tellg()) : 0;
-    input.seekg(0);
-    char magic[4];
-    std::uint32_t count = 0;
-    if (!input.read(magic, 4) || std::memcmp(magic, "ASV1", 4) || !input.read(reinterpret_cast<char*>(&count), 4) || count > 20000) return false;
-    for (std::uint32_t i = 0; i < count; ++i) {
-        std::uint64_t key = 0;
-        Entry entry{};
-        if (!input.read(reinterpret_cast<char*>(&key), 8) || !input.read(reinterpret_cast<char*>(&entry), sizeof entry)
-            || static_cast<std::uint64_t>(entry.offset) + entry.size > size) { lines_.clear(); return false; }
-        lines_.emplace(key, entry);
-    }
-    return true;
-}
-
-float VoicePack::seconds(std::string_view words) const
-{
-    const auto found = lines_.find(hash(words));
-    return found == lines_.end() ? 0.f : found->second.milliseconds / 1000.f;
-}
-
-std::vector<std::byte> VoicePack::read(std::string_view words) const
-{
-    const auto found = lines_.find(hash(words));
-    if (found == lines_.end()) return {};
-    std::vector<std::byte> data(found->second.size);
-    std::ifstream input(file_, std::ios::binary);
-    input.seekg(found->second.offset);
-    if (!input.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(data.size()))) return {};
-    return data;
-}
-
-void Voice::say(std::string words, float volume)
-{
-    // A rewritten line never plays its old recording.
-    if (auto mine = lines_.forRecording(words)) speak(std::move(*mine), volume);
-    else record(std::move(words), volume);
-}
-
-void Voice::speak(std::string words, float volume)
-{
-    if (volume <= 0.f || words.empty()) { hush(); return; }
-    start(std::move(words), volume, true);
-}
-
-void Voice::record(std::string words, float volume)
-{
-    if (volume <= 0.f || !pack_.has(words)) { hush(); return; }
-    start(std::move(words), volume, false);
-}
-
-void Voice::start(std::string words, float volume, bool windows)
-{
-    if (!senseiSpeaks) return;
-    {
-        std::lock_guard lock(mutex_);
-        next_ = std::move(words);
-        volume_ = volume;
-        windows_ = windows;
-        waiting_ = true;
-        hush_ = false;
-        speaking_ = true;
-        if (!worker_.joinable()) worker_ = std::thread([this] { run(); });
-    }
-    wake_.notify_all();
-}
-
-void Voice::hush()
-{
-    {
-        std::lock_guard lock(mutex_);
-        if (!speaking_) return;
-        waiting_ = false;
-        hush_ = true;
-    }
-    wake_.notify_all();
-}
-
-void Voice::close()
-{
-    {
-        std::lock_guard lock(mutex_);
-        stop_ = true;
-    }
-    wake_.notify_all();
-    if (worker_.joinable()) worker_.join();
-    std::lock_guard lock(mutex_);
-    stop_ = waiting_ = hush_ = false;
-    speaking_ = false;
-}
-
-void Voice::run()
-{
-    const Platform platform;
-    ComPtr<IXAudio2> engine;
-    IXAudio2MasteringVoice* output = nullptr;
-    const bool ready = platform.media && SUCCEEDED(XAudio2Create(engine.GetAddressOf()))
-        && SUCCEEDED(engine->CreateMasteringVoice(&output, XAUDIO2_DEFAULT_CHANNELS, XAUDIO2_DEFAULT_SAMPLERATE, 0, nullptr, nullptr, AudioCategory_GameEffects));
-    ComPtr<ISpVoice> speech; // Only made once a rewritten line is read.
-    std::unique_lock lock(mutex_);
-    while (!stop_) {
-        if (!waiting_) {
-            speaking_ = hush_ = false;
-            wake_.wait(lock, [&] { return stop_ || waiting_; });
-            continue;
-        }
-        waiting_ = hush_ = false;
-        const auto words = std::move(next_);
-        const float volume = volume_;
-        const bool windows = windows_;
-        lock.unlock();
-        if (windows) {
-            if (!speech) speech = windowsVoice();
-            bool reading = false;
-            if (speech) {
-                speech->SetVolume(static_cast<USHORT>(std::min(volume, 1.f) * 100.f));
-                // Never as markup: these are the player's own words.
-                reading = SUCCEEDED(speech->Speak(wide(words).c_str(), SPF_ASYNC | SPF_PURGEBEFORESPEAK | SPF_IS_NOT_XML, nullptr));
-            }
-            speechFailed_ = !reading;
-            lock.lock();
-            while (reading && !stop_ && !waiting_ && !hush_) {
-                lock.unlock();
-                const bool done = speech->WaitUntilDone(15) == S_OK;
-                lock.lock();
-                if (done) reading = false;
-            }
-            if (reading) speech->Speak(nullptr, SPF_PURGEBEFORESPEAK, nullptr); // Cut off.
-            continue;
-        }
-        const auto file = ready ? pack_.read(words) : std::vector<std::byte>{};
-        const auto sound = file.empty() ? std::nullopt : decodeSound(file);
-        IXAudio2SourceVoice* source = nullptr;
-        if (sound) {
-            const WAVEFORMATEX format{WAVE_FORMAT_PCM, 1, sound->rate, sound->rate * 2, 2, 16, 0};
-            XAUDIO2_BUFFER buffer{};
-            buffer.Flags = XAUDIO2_END_OF_STREAM;
-            buffer.AudioBytes = static_cast<UINT32>(sound->samples.size() * 2);
-            buffer.pAudioData = reinterpret_cast<const BYTE*>(sound->samples.data());
-            if (SUCCEEDED(engine->CreateSourceVoice(&source, &format)) && source) {
-                source->SetVolume(std::min(volume, 1.f));
-                if (FAILED(source->SubmitSourceBuffer(&buffer)) || FAILED(source->Start())) { source->DestroyVoice(); source = nullptr; }
-            }
-        }
-        lock.lock();
-        while (source && !stop_ && !waiting_ && !hush_) {
-            XAUDIO2_VOICE_STATE state{};
-            source->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
-            if (!state.BuffersQueued) break;
-            wake_.wait_for(lock, std::chrono::milliseconds(15));
-        }
-        if (source) {
-            lock.unlock();
-            source->DestroyVoice(); // Waits for the audio thread, so never with the lock held.
-            lock.lock();
-        }
-    }
-    speaking_ = false;
-    lock.unlock();
-    if (output) output->DestroyVoice();
 }
 
 } // namespace ascend::media

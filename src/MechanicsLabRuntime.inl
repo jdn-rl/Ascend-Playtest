@@ -369,7 +369,6 @@ void AscendTraining::StopLab()
             }
         }
     }
-    if (session.active) senseiVoice_.hush();
     session.tutor.stop();
     session.active = session.loading = session.spawned = false;
     session.ballCamWanted = false;
@@ -396,7 +395,6 @@ void AscendTraining::StartLab(const ascend::lab::Request& request)
     auto now = InPractice() && LabArenaReady() ? gameWrapper->GetGameEventAsServer() : ServerWrapper{0};
     const bool keep = session.active && !session.loading && session.sensei && now && now.memory_address == session.server;
     if (keep) {
-        senseiVoice_.hush();
         SaveLabProgress();
         session.tutor.stop();
         session.world = {};
@@ -1077,7 +1075,7 @@ void AscendTraining::TickLab(float delta)
         ReadLabControls();
         session.bindingsRead = now;
         std::lock_guard lock(session.ui);
-        session.tutor.addedAfter = [this](const std::string& line) { return senseiVoice_.lines().addedAfter(line); };
+        session.tutor.addedAfter = [this](const std::string& line) { return senseiLines_.addedAfter(line); };
         session.tutor.begin(session.running.mode, session.running.mechanic, session.running.drill, session.progress, session.running.mirrored,
                             session.controls.rollBound, session.controls.bound);
         session.lineHeard = 0;
@@ -1189,7 +1187,7 @@ void AscendTraining::TickLab(float delta)
 #endif
     auto answer = LabAnswer();
 #ifdef ASCEND_LAB_STUDIO
-    if (lab::studio::walking && session.tutor.lineAge() > 2.5f && !senseiVoice_.speaking())
+    if (lab::studio::walking && session.tutor.lineAge() > 2.5f)
         (session.tutor.scene() == lab::Scene::side ? answer.skip : answer.confirm) = std::fmod(session.tutor.lineAge(), .4f) < .2f;
 #endif
     // While the line editor is up the lesson holds still, and the Enter or Escape that closed it answers nothing.
@@ -1205,7 +1203,6 @@ void AscendTraining::TickLab(float delta)
     if (!editing) {
         std::lock_guard lock(session.ui);
         if (now >= session.briefingCameraDeadline) {
-            session.tutor.hear(senseiVoice_.speaking());
             session.tutor.update(delta, answer, session.progress);
         }
         events = session.tutor.takeEvents();
@@ -1222,39 +1219,16 @@ void AscendTraining::TickLab(float delta)
     // The press that answered him must not reach the car, so jump stays off until it is let go.
     session.confirmDown = answer.confirm;
     if (answer.confirm && session.tutor.scene() != sceneBefore) session.jumpHeld = true;
-    if (newLine && session.tutor.line().words.empty()) {
-        senseiVoice_.hush();
-        newLine = false;
-    }
+    if (newLine && session.tutor.line().words.empty()) newLine = false;
     if (newLine || events.count || events.go) {
         int volume;
-        float voice;
         {
             std::lock_guard lock(uiMutex_);
             volume = settings_.menuVolume;
-            voice = settings_.senseiVoice ? settings_.senseiVolume / 100.f : 0.f;
         }
-        bool spoken = false;
-        if (newLine) {
-            const auto& line = session.tutor.line();
-            senseiVoice_.lines().heard(line.words);
-            // A rewritten or added line is read as written. Otherwise his recording, which has no numbers in it.
-            auto mine = senseiVoice_.lines().edit(line.words);
-            if (!mine && senseiVoice_.lines().isAdded(line.words)) mine = line.words;
-            if (mine) {
-                spoken = voice > 0.f && !senseiVoice_.speechFailed();
-                if (voice > 0.f) senseiVoice_.speak(lab::text::voiced(*mine), voice); // Tried again after a failure.
-                else senseiVoice_.hush();
-            } else {
-                const auto words = lab::text::voiced(line.spoken ? line.spoken : line.words);
-                spoken = voice > 0.f && senseiVoice_.pack().has(words);
-                if (spoken) senseiVoice_.say(words, voice);
-                else senseiVoice_.hush();
-            }
-        }
-        if (events.go || events.count || !spoken)
-            training::playMenuSound(events.go ? training::MenuSound::countGo : events.count ? training::MenuSound::countTick
-                : training::MenuSound::subtitle, volume);
+        if (newLine) senseiLines_.heard(session.tutor.line().words);
+        training::playMenuSound(events.go ? training::MenuSound::countGo : events.count ? training::MenuSound::countTick
+            : training::MenuSound::subtitle, volume);
     }
     // As good as paused, without the pause menu coming up over the editor.
     if (const float speed = !session.tutor.running() ? session.nativeSpeed : editing ? .01f : session.tutor.gameSpeed();

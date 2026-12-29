@@ -81,17 +81,6 @@
                 settingLabel("Menu Animations");
                 changed |= toggleSwitch(menu, "###menu_animations", settings.menuAnimations, theme);
             }
-            if constexpr (ascend::media::senseiSpeaks) {
-                settingLabel("Sensei's Voice");
-                if (toggleSwitch(menu, "###sensei_voice", settings.senseiVoice, theme)) {
-                    changed = true;
-                    if (!settings.senseiVoice) senseiVoice_.hush();
-                }
-                if (settings.senseiVoice) {
-                    settingLabel("Voice Volume");
-                    changed |= menu.percentSlider("##sensei_volume", settings.senseiVolume, std::min(210.f, ImGui::GetContentRegionAvail().x), 5, 5);
-                }
-            }
             menuHeading("HUD Location", 1.f, theme.text);
             changed |= chooseHudCorner(menu, settings.hudCorner, theme);
             changed |= settingSwitch(menu, "Show Ball Speed", settings.showBallSpeed, theme);

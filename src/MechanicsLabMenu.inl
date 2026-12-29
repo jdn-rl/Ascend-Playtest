@@ -84,7 +84,7 @@
     const float portrait = 84.f;
     const auto coach = [&](ImVec2 at, float room, const std::string& line, int face) {
         // The player's own words for it, if they rewrote it, with any control named.
-        const auto words = lab::text::spoken(senseiVoice_.lines().shown(line), !menuUsingController_);
+        const auto words = lab::text::spoken(senseiLines_.shown(line), !menuUsingController_);
         constexpr float pad = 14.f, tail = 11.f;
         const float left = at.x + portrait + 8.f + tail, inner = room - (left - at.x) - 2.f * pad;
         const auto block = extent(words, body * .96f, inner);
@@ -94,12 +94,8 @@
         dl.AddCircleFilled(middleOf, portrait * .5f, color(blend(theme.background, theme.accent, .30f)), 64);
         dl.AddCircle(middleOf, portrait * .5f - 1.f, color(theme.accent), 64, 2.f);
         if (auto* image = portraitTexture(senseiFaces_[face].get())) {
-            const auto show = [&](ImTextureID picture, float strength) {
-                dl.AddImageRounded(picture, {at.x + 3.f, at.y + 3.f}, {at.x + portrait - 3.f, at.y + portrait - 3.f}, {0, 0}, {1, 1},
-                                   IM_COL32(255, 255, 255, static_cast<int>(255.f * strength)), portrait * .5f - 3.f);
-            };
-            show(image, 1.f);
-            if (auto* open = senseiVoice_.speaking() ? portraitTexture(senseiFaces_[1].get()) : nullptr) show(open, lab::mouthOpen(static_cast<float>(ImGui::GetTime())));
+            dl.AddImageRounded(image, {at.x + 3.f, at.y + 3.f}, {at.x + portrait - 3.f, at.y + portrait - 3.f}, {0, 0}, {1, 1},
+                               IM_COL32_WHITE, portrait * .5f - 3.f);
         }
         else if (auto* icon = iconTexture(labIcon_.get()))
             dl.AddImage(icon, {at.x + 18.f, at.y + 18.f}, {at.x + portrait - 18.f, at.y + portrait - 18.f}, {0, 0}, {1, 1}, color(theme.accent));
@@ -115,12 +111,11 @@
         put({left + pad, top + fine + 1.f}, words, theme.text, body * .96f, inner);
         return tall;
     };
-    // He introduces a page out loud the first time it opens.
+    // The first time a page opens, its introduction counts as heard.
     const auto introduce = [&](std::size_t about, const char* words) {
         if (session.menu.heard[about] || clock < .25f || progress.labRunning) return;
         session.menu.heard.set(about);
-        senseiVoice_.lines().heard(words);
-        if (settings.senseiVoice) senseiVoice_.say(lab::text::voiced(words), settings.senseiVolume / 100.f);
+        senseiLines_.heard(words);
     };
 
     // ---- The clip: Sensei in Rocket League ----
@@ -158,14 +153,14 @@
                 if (lab::onLessonPath(node.mechanic, sharableLab)) learned += saved.of(node.mechanic).known();
             std::string words = lab::text::welcome;
             int face = 0;
-            if (!status.empty()) { words = status; face = 3; }
+            if (!status.empty()) { words = status; face = 2; }
             else if (progress.labRunning) words = progress.labStep.empty() ? "Give me a second, I'm on my way." : "I'm still in the arena. We were on: " + progress.labStep + ".";
-            else if (learned == totalLessons) { words = lab::text::allLearned; face = 2; }
+            else if (learned == totalLessons) { words = lab::text::allLearned; face = 1; }
             else if (learned || entry.steps) {
                 const char* name = lab::text::mechanics[static_cast<std::size_t>(next)].name;
                 words = entry.steps ? std::string("Let's get back to the ") + name + ". You're on step " + std::to_string(entry.steps + 1) + "."
                     : std::to_string(learned) + " down, " + std::to_string(totalLessons - learned) + " to go. I'd do the " + name + " next.";
-                face = learned ? 2 : 0;
+                face = learned ? 1 : 0;
             }
             const int first = dl.VtxBuffer.Size;
             const bool showActionButtons = progress.labRunning || !sharableLab;

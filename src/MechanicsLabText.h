@@ -6,8 +6,6 @@
 // [draft]  written for Ascend and waiting for the creator's approval
 // The newer mechanics name their source above each group.
 //
-// Sensei's voice is made from these lines by tools/voice/make_voice.py. Run it again after changing one.
-//
 // Words in {braces} become the player's own controls:
 //                 controller                       keyboard
 //   {jump}        Cross / A (the bound button)     the bound key
@@ -384,7 +382,6 @@ inline const StepText& step(Drill drill)
          {"Now let's see if you can rapid reset past me.", "Just one goal and I'm impressed."},
          "Get 2 resets off the wall and beat me."},
         {"Stall your way to a rapid reset", "A rapid reset, with a stall to get the second one.",
-         // Spoken with the double reset's recorded lines until the voice pack has ones about the stall.
          {"Now let's see if you can rapid reset past me.", "Just one goal and I'm impressed."},
          "Get 2 resets off the wall and beat me."},
         {"Start the cancel", "Pull straight back as soon as the flip starts.",
@@ -488,8 +485,8 @@ inline const StepText& step(Drill drill)
 }
 
 // One check on a rep. `chip` sits on the HUD. `advice` is what Sensei says when it is the first thing that
-// went wrong. A %d is replaced by the measured number. His voice has no numbers, so those lines carry a spoken one.
-struct CheckText { const char* chip; const char* advice; const char* spoken = nullptr; };
+// went wrong. A %d is replaced by the measured number.
+struct CheckText { const char* chip; const char* advice; };
 
 inline CheckText check(Check id)
 {
@@ -498,52 +495,41 @@ inline CheckText check(Check id)
     case Check::backFlip: return {"Back", "You flipped the wrong way. Hold only {back} on the second jump."};
     case Check::frontFlip: return {"Forward", "You weren't holding {forward} on the second jump."};
     case Check::fullTurn: return {"Full turn", "You stopped the flip early. Let it go all the way around."};
-    case Check::quickFlip: return {"Jump timing", "That was %d ms between jumps. Hit the second one sooner.",       // [video] mistake
-                                   "Too slow between jumps. Hit the second one sooner."};
+    case Check::quickFlip: return {"Jump timing", "That was %d ms between jumps. Hit the second one sooner."};  // [video] mistake
     case Check::rollAtFlip: return {"Air roll", "Hold {roll} before your second jump and keep it held as you flip."};
     case Check::rollHeld: return {"Roll held", "You let go of {roll} too soon. Keep holding it."};
     case Check::cancelled: return {"Cancel", "You didn't cancel the flip."};
-    case Check::cancelEarly: return {"Cancel", "A bit early, at %d ms. Wait until your nose is facing up.",
-                                     "A bit early. Wait until your nose is facing up."};
-    case Check::cancelLate: return {"Cancel", "A bit late, at %d ms. Flick it sooner.", "A bit late. Flick it sooner."};
-    case Check::cancelFast: return {"Cancel", "Your cancel took %d ms. Pull {back} as soon as you start the flip.", // [video] mistake
-                                    "Your cancel was slow, so the car ended up facing down."};
+    case Check::cancelEarly: return {"Cancel", "A bit early, at %d ms. Wait until your nose is facing up."};
+    case Check::cancelLate: return {"Cancel", "A bit late, at %d ms. Flick it sooner."};
+    case Check::cancelFast: return {"Cancel", "Your cancel took %d ms. Pull {back} as soon as you start the flip."};  // [video] mistake
     case Check::cancelHeld: return {"Hold it", "You let go of the cancel. Hold it until your wheels face down."}; // [video] mistake
     case Check::roofDown: return {"Roof down", "The flip kept going. Cancel it, and keep holding."};
     case Check::rolled: return {"Air roll", "You didn't air roll. Hold {roll} while your wheels are facing up."};
     case Check::wheelsDown: return {"Wheels", "You didn't land on your wheels."};
-    case Check::turnedAround: return {"Direction", "You landed %d degrees off. Finish the cancel before you roll.",
-                                      "You didn't turn all the way. Finish the cancel before you roll."};
-    case Check::straight: return {"Straight", "You landed %d degrees off line. Point your nose down the lane as your wheels come down.",
-                                  "You landed crooked. Cancel faster and keep holding it."};
+    case Check::turnedAround: return {"Direction", "You landed %d degrees off. Finish the cancel before you roll."};
+    case Check::straight: return {"Straight", "You landed %d degrees off line. Point your nose down the lane as your wheels come down."};
     case Check::boosted: return {"Boost", "You forgot boost. Hold {boost} as your wheels come down."};
-    case Check::boostHeld: return {"Boost", "You were off boost for %d ms. Hold it the whole time.",           // [video] mistake
-                                   "You let go of boost. Hold it the whole time."};
-    case Check::drift: return {"Straight line", "You drifted %d degrees off your line. Turn a little the other way before you flip.", // [video] mistake
-                               "You drifted off your line. Turn a little the other way before you flip."};
-    case Check::gain: return {"Speed", "You gained %d km/h. Try starting your boost earlier in the run-up.",
-                              "You barely sped up. Cancel faster and boost while the car is flat."};
+    case Check::boostHeld: return {"Boost", "You were off boost for %d ms. Hold it the whole time."};  // [video] mistake
+    case Check::drift: return {"Straight line", "You drifted %d degrees off your line. Turn a little the other way before you flip."};  // [video] mistake
+    case Check::gain: return {"Speed", "You gained %d km/h. Try starting your boost earlier in the run-up."};
     case Check::noseUp: return {"Nose up", "Your nose stayed low. Tap {back} each time your wheels face down."};
     case Check::onMarker: return {"Marker", "You never settled on the marker. Use shorter taps and follow the stick up top."};
-    case Check::topSpeed: return {"Speed", "You came out at %d km/h. Stay flat and keep boosting to hit top speed.",
-                                  "That wasn't top speed. Stay flat and keep boosting."};
-    case Check::quickTurn: return {"Time", "That took %d ms. Start each input a little sooner.", "A little slow. Start each input sooner."};
+    case Check::topSpeed: return {"Speed", "You came out at %d km/h. Stay flat and keep boosting to hit top speed."};
+    case Check::quickTurn: return {"Time", "That took %d ms. Start each input a little sooner."};
     case Check::boostWithJump: return {"Boost", "Hold {boost} before you jump."};
-    case Check::longJump: return {"Long jump", "You only held jump for %d ms. Hold it longer.", "You let go of jump too soon. Hold it longer."};
+    case Check::longJump: return {"Long jump", "You only held jump for %d ms. Hold it longer."};
     case Check::leaned: return {"Lean", "Your nose stayed low. Pull {back} as you leave the ground."};
     case Check::letGo: return {"Let go", "You were still leaning. Let go of {letgo} before the second jump."};
     case Check::secondJump: return {"Second jump", "You never used your second jump. Tap {jump} again."};
     case Check::notFlipped: return {"No flip", "You flipped. Let go of {letgo} before you tap {jump}."};
-    case Check::soon: return {"Timing", "You waited %d ms for the second jump. Tap it sooner.", "You waited too long for the second jump."};
+    case Check::soon: return {"Timing", "You waited %d ms for the second jump. Tap it sooner."};
     case Check::height: return {"Height", "You came up short. Point your nose up and keep boosting after the second jump."};
     case Check::oneTurn: return {"Full turn", "You didn't make it all the way around. Hold {roll} longer."};
-    case Check::rollKept: return {"Roll held", "You held air roll %d percent of the time. Try not to let go.",
-                                  "You let go of air roll. Try to hold it the whole time."};
+    case Check::rollKept: return {"Roll held", "You held air roll %d percent of the time. Try not to let go."};
     case Check::against: return {"Opposite", "Push {against} while you roll."};
     case Check::turns: return {"Two turns", "I want two full turns. Keep both held."};
     case Check::noTouch: return {"In the air", "You hit the ground. Boost a little more."};
-    case Check::noseOnLine: return {"Nose", "Your nose was on the marker %d percent of the time. Use smaller taps.",
-                                    "Your nose kept wandering off the marker. Use smaller taps."};
+    case Check::noseOnLine: return {"Nose", "Your nose was on the marker %d percent of the time. Use smaller taps."};
     case Check::rings: return {"Rings", "You missed a ring. Line up early and boost when your nose is on it."};
     case Check::finished: return {"Finish", "I got there first."};
     case Check::firstTouch: return {"First touch", "I touched it first."};
@@ -555,44 +541,34 @@ inline CheckText check(Check id)
     case Check::frontWheels: return {"Nose first", "Push {forward} more, so your front wheels touch first."};
     case Check::landFirst: return {"Wait to land", "You jumped before you landed. Wait for the back wheels."};       // [video] mistake
     case Check::popUp: return {"Nose pop", "Your nose didn't pop up. Jump right as the back wheels come down."};
-    case Check::dashTiming: return {"Timing", "Your wheels landed %d ms after the flip. Flip closer to the ground.",
-                                    "You flipped too high up. Wait until you're almost touching the ground."};
-    case Check::dashGain: return {"Speed", "You only gained %d km/h. Push the stick all the way when you flip.",
-                                  "You barely sped up. Push the stick all the way when you flip."};
+    case Check::dashTiming: return {"Timing", "Your wheels landed %d ms after the flip. Flip closer to the ground."};
+    case Check::dashGain: return {"Speed", "You only gained %d km/h. Push the stick all the way when you flip."};
     case Check::sideFlip: return {"Side flip", "That flip wasn't sideways. Push the stick straight to one side."};
     case Check::dashCount: return {"Second dash", "Where's the second dash? Jump again as soon as you land."};
-    case Check::dashGap: return {"Flow", "You waited %d ms between dashes. Go again as you land.", "Too long between dashes. Go again as you land."};
+    case Check::dashGap: return {"Flow", "You waited %d ms between dashes. Go again as you land."};
     // Stall
     case Check::stallRoll: return {"Both held", "Hold {roll} and push {against} at the same time."};
     case Check::stalled: return {"Stall", "That wasn't a stall. Push {against} all the way before you press {jump}."};
     // With the ball on the roof
-    case Check::carried: return {"On the roof", "You had it for %d seconds. Look at the ball and match its speed.",
-                                 "You lost it there. Look at the ball and match its speed."};
-    case Check::carTurn: return {"Turn", "You only turned %d degrees. Let the ball lean over, then steer under it.",
-                                 "I need a bigger turn. Let the ball lean over, then steer under it."};
-    case Check::hitInFlip: return {"Contact", "Your flip and the hit were %d ms apart. Flip as you touch the ball.",
-                                   "Your flip and the hit weren't together. Flip as you touch the ball."};
+    case Check::carried: return {"On the roof", "You had it for %d seconds. Look at the ball and match its speed."};
+    case Check::carTurn: return {"Turn", "You only turned %d degrees. Let the ball lean over, then steer under it."};
+    case Check::hitInFlip: return {"Contact", "Your flip and the hit were %d ms apart. Flip as you touch the ball."};
     case Check::shotCancel: return {"Cancel", "You let the flip go all the way. Pull {back} right after the hit."};   // [video] mistake
-    case Check::shotSpeed: return {"Power", "That was %d km/h. Hit right through the middle of the ball.",
-                                   "I need more power. Hit right through the middle of the ball."};
+    case Check::shotSpeed: return {"Power", "That was %d km/h. Hit right through the middle of the ball."};
     case Check::shotSide: return {"Near a post", "That went down the middle. Aim for a post."};                       // [video] mistake
-    case Check::flickTurned: return {"Turn", "You only turned %d degrees. Turn a little farther.",
-                                     "Turn a little farther before you flip."};
+    case Check::flickTurned: return {"Turn", "You only turned %d degrees. Turn a little farther."};
     case Check::diagonalFlip: return {"Diagonal", "If you turned right, flip back-left. If you turned left, flip back-right."};
     case Check::noseDown: return {"Nose down", "Your nose needs to point at the floor before you flip."};
     case Check::spun: return {"Spin", "You left out the spin. Hold {roll} as you leave the ground."};
     // Off the wall
     case Check::wallHit: return {"Off the wall", "Touch the ball while it's up on the wall."};
-    case Check::softTouch: return {"Soft touch", "It left your car at %d km/h, so it ran away. Match its speed first.",   // [video] mistake
-                                   "You hit it too hard and it ran off. Match its speed first."};
+    case Check::softTouch: return {"Soft touch", "It left your car at %d km/h, so it ran away. Match its speed first."};  // [video] mistake
     case Check::jumpedOffWall: return {"Jump off", "You stayed on the wall. Jump off right after your touch."};
-    case Check::airTouches: return {"Air touches", "I counted %d in the air. Get under it and tap {boost}.",
-                                    "I need more touches in the air. Get under it and tap boost."};
+    case Check::airTouches: return {"Air touches", "I counted %d in the air. Get under it and tap {boost}."};
     case Check::onCeiling: return {"Ceiling", "Get all four wheels flat against the ceiling before you fall."};
     case Check::resetGot: return {"Reset", "You hit the ball, but not with your wheels. Roll over sooner, then pull {back}."};
     case Check::reachedBall: return {"Reach it", "You didn't get to the ball. Boost straight at it first, then roll over."};
     case Check::pastSensei: return {"Past Sensei", "I got to it first. Wait until I commit, then go around me or over me."};
-    // Reuses a recorded line: a new spoken line would need a new clip.
     case Check::circle: return {"Circle", "Carry the ball all the way into the circle."};
     case Check::oneJump: return {"One jump", "Save the second jump for later. Just hold the first one this time."};
     case Check::wallJump: return {"Jump timing", "Press {jump} just after the ball leaves your car on the wall."};
@@ -603,7 +579,7 @@ inline CheckText check(Check id)
     case Check::lostSide: return {"Side", "The ball slipped off the side. Steer under it with a smaller correction."};
     case Check::flickPosition: return {"Setup", "Settle the ball just ahead of the middle of your roof before you jump."};
     case Check::flickLift: return {"Lift", "Take one held jump with the ball close to your roof. Save the flip."};
-    case Check::flickTooFar: return {"Turn", "You turned %d degrees. Stop a little sooner.", "Stop turning a little sooner."};
+    case Check::flickTooFar: return {"Turn", "You turned %d degrees. Stop a little sooner."};
     case Check::flickContact: return {"Contact", "The flip missed the ball. Keep it close to your roof through the turn."};
     case Check::wallRoll: return {"Roll", "Follow the ball up the wall while it's still rolling upward."};
     case Check::wallPop: return {"Pop", "The ball needs to rise away from the wall. Aim a little lower on it."};
@@ -623,8 +599,7 @@ inline CheckText check(Check id)
     case Check::rollTurn: return {"Wheels", "You didn't land on your wheels. Start {roll} sooner, and let go as your wheels come around."};
     case Check::puzzle: return {"Match", "Line up your roof and nose, then hold still."};
     case Check::inverted: return {"Wheels up", "Turn over before the first ring and keep your wheels up."};
-    case Check::noseLoop: return {"Nose climb", "Your nose climbed %d degrees. Keep the stick moving around with the roll.",
-                                  "Keep the stick moving around with the roll."};
+    case Check::noseLoop: return {"Nose climb", "Your nose climbed %d degrees. Keep the stick moving around with the roll."};
     case Check::noseBack: return {"Lean back", "Bring the car back first. Pull {back} until you lean past straight up, then flip."};
     case Check::jumpWithHit: return {"Jump with it", "Press {jump} as you hit the ball. If you wait, it leaves without you."};
     case Check::groundPop: return {"Lift", "The ball stayed low. Hit it lower, right after it bounces."};
@@ -652,7 +627,6 @@ inline constexpr const char* fullSpeed = "Good. Full speed now.";
 inline constexpr const char* fullSpeedAgain = "Good. Same speed again.";
 inline constexpr const char* offerStep = "That step's done. Next one?";
 inline constexpr const char* offerFull = "You've learned it. Now try it against me.";
-inline constexpr const char* offerLast = "Now try it in a real game.";
 // "Now you can flip reset. Try it in a real game."
 inline std::string closing(Mechanic mechanic)
 {
@@ -709,22 +683,6 @@ inline constexpr std::array<const char*, 4> levelNames{"Easy", "Medium", "Hard",
 inline constexpr const char* welcome = "New to this? Start at the top of a branch.";
 inline constexpr const char* allLearned = "You've learned all of it. Play me at horse.";
 inline constexpr const char* horseRules = "I play a shot, you copy it. A miss is a letter. Spell horse and I win.";
-
-// A line for his voice: the same for a controller and a keyboard, so it names the input instead of the button.
-inline std::string voiced(std::string words)
-{
-    static constexpr std::pair<std::string_view, std::string_view> names[]{
-        {"{jump}", "jump"}, {"{boost}", "boost"}, {"{roll}", "air roll"}, {"{back}", "back"}, {"{forward}", "forward"},
-        {"{against}", "the stick the other way"}, {"{letgo}", "the stick"}, {"{confirm}", "confirm"}, {"{again}", "back"},
-    };
-    for (const auto& [token, name] : names)
-        for (auto at = words.find(token); at != std::string::npos; at = words.find(token)) words.replace(at, token.size(), name);
-    // Dots only pace the subtitle.
-    while (words.starts_with('.')) words.erase(0, 1);
-    if (words.ends_with("...")) words.resize(words.size() - 2);
-    if (!words.empty() && words[0] >= 'a' && words[0] <= 'z') words[0] = static_cast<char>(words[0] - 'a' + 'A');
-    return words;
-}
 
 // A line for the menu, where a control is named instead of drawn.
 inline std::string spoken(std::string words, bool keyboard)

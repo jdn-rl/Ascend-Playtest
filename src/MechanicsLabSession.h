@@ -18,13 +18,6 @@
 
 namespace ascend::lab {
 
-// How far Sensei's mouth is open while he talks, 0 to 1. Two slow waves and a small opening, so it stays calm.
-inline float mouthOpen(float seconds)
-{
-    const float wave = .5f + .22f * std::sin(seconds * 7.5f) + .14f * std::sin(seconds * 4.6f + 1.f);
-    return .32f * std::clamp(wave, 0.f, 1.f);
-}
-
 struct Request {
     enum class Kind { start, stop, place } kind = Kind::start;
     Mode mode = Mode::lesson;

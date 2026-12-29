@@ -290,11 +290,10 @@ void AscendTraining::LoadSettings()
         file >> legacyHomeRows;
         bool variance = true;
         if (file >> variance) settings_.shotVariance = variance ? 100 : 0;
-        bool voice = true;
-        int volume = 80;
-        if (file >> voice >> volume) {
-            settings_.senseiVoice = voice;
-            settings_.senseiVolume = std::clamp(volume, 0, 100);
+        // Two places that held a removed switch and volume, then the button prompts.
+        bool removedSwitch = false;
+        int removedVolume = 0;
+        if (file >> removedSwitch >> removedVolume) {
             if (int prompts = -1; file >> prompts) settings_.labPrompts = std::clamp(prompts, -1, 1);
         }
     }
@@ -600,7 +599,8 @@ void AscendTraining::SaveSettings(const Settings& settings)
              << ' ' << settings.lastFreeplayRandomFavorite << ' ' << training::encodeAerialSetups(settings.aerialSetups)
              << " -1 4 -1 1" // Where the removed Freeplay rewind and checkpoint binds were.
              << ' ' << false << ' ' << (settings.shotVariance > 0) // Retain the old Home rows and variance slots.
-             << ' ' << settings.senseiVoice << ' ' << settings.senseiVolume << ' ' << settings.labPrompts;
+             << " 0 80 " // Where a removed switch and volume were.
+             << settings.labPrompts;
         for (const auto color : {settings.customAccent, settings.customBlockerColor})
             file << ' ' << color.enabled << ' ' << color.r << ' ' << color.g << ' ' << color.b;
         file << ' ' << settings.savedCustomColors.size();

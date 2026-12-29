@@ -15,19 +15,7 @@
     };
     float leftEnd = footerLeft;
     {
-        float promptsAt = footerLeft;
-        if constexpr (ascend::media::senseiSpeaks) {
-            const auto words = ImGui::CalcTextSize("Sensei's Voice");
-            ImGui::GetWindowDrawList()->AddText({footerLeft, footerY(words.y)}, color(theme.text), "Sensei's Voice");
-            ImGui::SetCursorScreenPos({footerLeft + words.x + 12.f, footerY(switchHeight)});
-            if (toggleSwitch(menu, "###sensei_voice", settings.senseiVoice, theme)) {
-                changed = true;
-                // Turning him on says something, so the player hears what they switched on.
-                if (settings.senseiVoice) senseiVoice_.say(lab::text::voiced(lab::text::praise[0]), std::max(settings.senseiVolume, 20) / 100.f);
-                else senseiVoice_.hush();
-            }
-            promptsAt += words.x + 12.f + switchWidth + 22.f;
-        }
+        const float promptsAt = footerLeft;
         leftEnd = promptsAt + 96.f;
         // Which buttons the lessons show. Until the player picks one, it follows what they are holding.
         ImGui::SetCursorScreenPos({promptsAt, footerY(34.f)});

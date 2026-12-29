@@ -36,7 +36,7 @@ Ascend has no server of its own and collects no analytics. Your settings, record
 
 ## Source code
 
-The code in this repository is the source of the latest release, under the [GNU GPL version 3](LICENSE), with [one added permission](LICENSE-EXCEPTION.md) so it can run in BakkesMod and Rocket League. See [CREDITS.md](CREDITS.md) for the training packs and projects behind it.
+The code in this repository is the latest release's source, sometimes with small changes waiting for the next update. It is under the [GNU GPL version 3](LICENSE), with [one added permission](LICENSE-EXCEPTION.md) so it can run in BakkesMod and Rocket League. See [CREDITS.md](CREDITS.md) for the training packs and projects behind it.
 
 To build the Playtest edition you need Visual Studio 2022 or newer with **Desktop development with C++**, CMake 3.21 or newer and Git. In PowerShell, from this folder:
 

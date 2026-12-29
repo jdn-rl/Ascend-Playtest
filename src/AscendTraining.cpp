@@ -258,13 +258,13 @@ void AscendTraining::onLoad()
     hudLabIcon_ = loadMenuIcon("BetterTrainingLab.png", true);
     ringsIcon_ = loadMenuIcon("Rings.png");
     hudRingsIcon_ = loadMenuIcon("Rings.png", true);
-    constexpr std::array faces{"Sensei/SenseiNeutral.png", "Sensei/SenseiTalk.png", "Sensei/SenseiHappy.png", "Sensei/SenseiFix.png"};
+    constexpr std::array faces{"Sensei/SenseiNeutral.png", "Sensei/SenseiHappy.png", "Sensei/SenseiFix.png"};
     for (std::size_t i = 0; i < faces.size(); ++i) senseiFaces_[i] = loadMenuIcon(faces[i], true);
     labStick_[0] = loadMenuIcon("MechanicsLabStick/Well.png", true);
     labStick_[1] = loadMenuIcon("MechanicsLabStick/Cap.png", true);
     promptControllerIcon_ = loadMenuIcon("AscendController.png");
     promptKeyboardIcon_ = loadMenuIcon("AscendKeyboard.png");
-    senseiVoice_.load(gameWrapper->GetDataFolder() / "Sensei" / "SenseiVoice.pak", settingsPath_.parent_path());
+    senseiLines_.load((settingsPath_.empty() ? gameWrapper->GetDataFolder() : settingsPath_.parent_path()) / "AscendSenseiLines.txt");
     benchmarkIcon_ = loadMenuIcon("BetterTrainingBenchmark.png");
     hudBenchmarkIcon_ = loadMenuIcon("BetterTrainingBenchmark.png", true);
     keyboardIcon_ = loadMenuIcon("BetterTrainingKeyboard.png");
@@ -837,7 +837,6 @@ void AscendTraining::onUnload()
     if (warmup_.active && (warmup_.awaitingSummary || warmup_.pendingCleanup)) FinalizeWarmupBlock(true);
     RecordUnfinishedRun();
     StopLab();
-    senseiVoice_.close();
     labClip_.close();
     SilenceNativeGoalSpeed(false);
     training::MenuInputHook::stop();
