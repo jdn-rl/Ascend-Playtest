@@ -22,8 +22,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Ascend Setup")]
 [assembly: AssemblyProduct("Ascend")]
 #endif
-[assembly: AssemblyVersion("0.6.47.0")]
-[assembly: AssemblyFileVersion("0.6.47.0")]
+[assembly: AssemblyVersion("0.6.48.0")]
+[assembly: AssemblyFileVersion("0.6.48.0")]
 
 namespace AscendSetup
 {
@@ -48,7 +48,7 @@ namespace AscendSetup
 
     internal static class Program
     {
-        internal const string ProductVersion = "0.6.47";
+        internal const string ProductVersion = "0.6.48";
         internal const string BakkesModDownloadUrl = "https://bakkesmod.com/download";
 #if PLAYTEST
         internal const string ProductName = "Ascend";

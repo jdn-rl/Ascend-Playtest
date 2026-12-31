@@ -325,8 +325,7 @@ void AscendTraining::TickLiveTest()
                 + std::to_string(launchWorkshop_.has_value()) + " warmup " + std::to_string(warmup_.active) + " block " + std::to_string(warmup_.index)
                 + "/" + std::to_string(warmup_.queue.size()) + " left " + std::to_string(warmup_.remaining) + " summary " + std::to_string(warmup_.awaitingSummary)
                 + " rings " + std::to_string(rings_.has_value()) + " freeplay " + std::to_string(freeplay_.has_value()) + " installed "
-                + (maps ? std::to_string(maps->installed.size()) + " results " + std::to_string(maps->results.size()) + " transfer "
-                    + std::to_string(static_cast<int>(maps->transfer)) + " " + std::to_string(maps->done >> 20) + "MB " + maps->problem : "-")
+                + (maps ? std::to_string(maps->installed.size()) + " results " + std::to_string(maps->results.size()) + " transfers " + std::to_string(maps->transfers.size()) : "-")
                 + " | " + progress_.message);
         }
         else if (words[1] == "stop") Queue(Action::endRun);

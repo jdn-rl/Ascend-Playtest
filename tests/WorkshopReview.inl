@@ -2,6 +2,8 @@
 // ASCEND_WORKSHOP_LIVE=1 fills it from ModifyApp instead, to see real names and pictures.
 {
     namespace ws = ascend::workshop;
+    const auto savedSize = io.DisplaySize;
+    io.DisplaySize = ImVec2(static_cast<float>(W), static_cast<float>(H));
     using Page = AscendTraining::MenuPage;
     const auto savedSettings = plugin.settings_;
     const auto savedView = plugin.view_;
@@ -33,9 +35,9 @@
     const auto fields = [&](int i) {
         return "\"publicId\":\"" + idOf(i) + "\",\"contentType\":\"map\",\"name\":\"" + names[i % names.size()] + "\",\"creditName\":\""
             + (i % 3 ? "Lethamyr" : "dmc") + "\",\"downloadCount\":" + std::to_string(134000 / (i + 1))
-            + ",\"bannerUrl\":\"https://cdn.modifyapp.com/" + std::to_string(i) + ".bmp\"";
+            + ",\"summary\":\"Carry the ball through a series of narrow turns and raised platforms.\",\"bannerUrl\":\"https://cdn.modifyapp.com/" + std::to_string(i) + ".bmp\"";
     };
-    const ws::Fetch fake = [&](const std::string& path, const ws::Sink& sink, const std::atomic<bool>& cancel) {
+    const ws::Fetch fake = [&](const std::string& path, const ws::Sink& sink, const std::atomic<bool>& cancel, const ws::Resume&) {
         ws::Answer answer;
         answer.retryAfter = 1;
         if (path.starts_with("https://")) {
@@ -129,6 +131,8 @@
         const auto first = std::ranges::find_if(plugin.menuFocus_.items, tile);
         const auto second = std::ranges::find_if(plugin.menuFocus_.items, [&](const auto& item) { return tile(item) && item.left > first->left + 1.f; });
         ok &= check(second != plugin.menuFocus_.items.end(), "There is a second map to click.");
+        ok &= check(first != plugin.menuFocus_.items.end() && std::ranges::count_if(plugin.menuFocus_.items,
+            [&](const auto& item) { return tile(item) && item.top == first->top; }) == 3, "Three maps per row.");
         if (second != plugin.menuFocus_.items.end()) click(middleOf(*second));
         ok &= check(plugin.workshopSelected_ == idOf(1), "A click picks a map.");
         ok &= check(!plugin.pending_, "And starts nothing.");
@@ -144,7 +148,7 @@
         dumpShot("72_workshop_long_name.png");
         const ImVec2 action{mainWin ? mainWin->Pos.x + mainWin->Size.x - 90.f : 1100.f, mainWin ? mainWin->Pos.y + mainWin->Size.y - 40.f : 660.f};
         click(action);
-        ok &= check(until([&] { return snap()->transfer == ws::Transfer::downloading && snap()->done > (32u << 20); }), "Download starts one.");
+        ok &= check(until([&] { return snap()->progress(idOf(4)).transfer == ws::Transfer::downloading && snap()->progress(idOf(4)).done > (32u << 20); }), "Download starts one.");
         ok &= check(!plugin.pending_, "Without closing the menu or starting a map.");
         renderFrames(3);
         dumpShot("72a_workshop_downloading.png");
@@ -152,17 +156,20 @@
         renderFrames(3);
         dumpShot("72b_workshop_downloading_other.png");
         click(action);
-        ok &= check(snap()->transferId == idOf(4), "Another can't start until it is done.");
+        ok &= check(until([&] { return snap()->progress(idOf(0)).transfer == ws::Transfer::downloading
+            && snap()->progress(idOf(4)).active(); }), "Two maps download at once.");
         plugin.workshopSelected_ = idOf(4);
         renderFrames(2);
         click(action);
-        ok &= check(until([&] { return snap()->transfer == ws::Transfer::none; }), "Cancel stops it.");
+        ok &= check(until([&] { return snap()->progress(idOf(4)).transfer == ws::Transfer::none; }), "Cancel stops it.");
+        ok &= check(snap()->progress(idOf(0)).active(), "Cancel leaves the other download alone.");
+        plugin.workshopMaps_->cancel(idOf(0));
         status = 500;
         click(action);
-        ok &= check(until([&] { return snap()->transfer == ws::Transfer::failed; }), "A failed one says so.");
+        ok &= check(until([&] { return snap()->progress(idOf(4)).transfer == ws::Transfer::failed; }), "A failed one says so.");
         renderFrames(3);
         dumpShot("72c_workshop_failed.png");
-        plugin.workshopMaps_->dismissProblem();
+        plugin.workshopMaps_->dismissProblem(idOf(4));
 
         // Searching: typed words go out by themselves, and what can go wrong has a way on.
         std::strcpy(plugin.workshopSearch_, "zzz");
@@ -202,6 +209,12 @@
         pictures(4);
         renderFrames(3);
         dumpShot("74a_workshop_installed.png");
+        plugin.workshopFavoritesOnly_ = true;
+        renderFrames(3);
+        ok &= check(plugin.workshopSelected_ == "map101" && std::ranges::count_if(plugin.menuFocus_.items, tile) == 1,
+                    "Favorites shows just the starred map.");
+        dumpShot("74c_workshop_favorites.png");
+        plugin.workshopFavoritesOnly_ = false;
         plugin.workshopSelected_ = "map100";
         renderFrames(2);
         click(action);
@@ -290,6 +303,7 @@
     plugin.view_ = savedView;
     plugin.menuPage_ = savedPage;
     plugin.menuUsingController_ = savedPad;
+    io.DisplaySize = savedSize;
     plugin.menuFocus_ = {};
     plugin.pending_.reset();
     renderFrames(3);

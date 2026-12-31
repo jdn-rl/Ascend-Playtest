@@ -1,5 +1,5 @@
 #pragma once
-// Community maps from ModifyApp: searching its public API, downloading one map at a time, and the maps on this PC.
+// Community maps from ModifyApp: searching its public API, downloading up to three maps at once, and the maps on this PC.
 // The menu reads snapshots and asks for work. Everything slow happens on this service's own threads.
 // ModifyApp allows apps that use its API within its limits, so requests follow what the player does and are never bulk.
 
@@ -38,6 +38,7 @@ struct Map {
     bool detailed = false;      // Its page has been read.
     bool installed = false;
     bool removable = false;     // Ascend downloaded it, so Ascend may delete it.
+    std::string summary;
     std::filesystem::path package; // What the game loads.
 };
 
@@ -72,14 +73,26 @@ struct Answer {
     int retryAfter = 0;
     bool cancelled = false;
     std::string body;
+    std::wstring etag;
 };
-// Path or address, a sink that returns false to stop, and the size once it is known.
+struct Resume {
+    std::uint64_t offset = 0, total = 0;
+    std::wstring etag;
+};
+// A null data pointer means the server ignored Range and restarted the file.
 using Sink = std::function<bool(const char*, std::size_t, std::uint64_t)>;
-using Fetch = std::function<Answer(const std::string&, const Sink&, const std::atomic<bool>&)>;
+using Fetch = std::function<Answer(const std::string&, const Sink&, const std::atomic<bool>&, const Resume&)>;
 Fetch httpsFetch();
 
 enum class Browse { idle, loading, ready, offline, busy };
 enum class Transfer { none, waiting, downloading, installing, failed };
+
+struct Progress {
+    Transfer transfer = Transfer::none;
+    std::string problem;
+    std::uint64_t done = 0, size = 0;
+    bool active() const { return transfer != Transfer::none && transfer != Transfer::failed; }
+};
 
 struct Snapshot {
     std::vector<Map> results;
@@ -87,9 +100,12 @@ struct Snapshot {
     Browse browse = Browse::idle;
     std::vector<Map> installed; // By name.
     std::vector<Map> named;     // Asked for by id without being in the results, like a map in a shared warmup.
-    Transfer transfer = Transfer::none;
-    std::string transferId, problem;
-    std::uint64_t done = 0, size = 0;
+    std::map<std::string, Progress> transfers;
+    const Progress& progress(const std::string& id) const {
+        static const Progress idle;
+        const auto found = transfers.find(id);
+        return found == transfers.end() ? idle : found->second;
+    }
 
     const Map* find(std::string_view id) const;      // Installed first.
     const Map* onDisk(std::string_view id) const;
@@ -110,8 +126,8 @@ public:
     void more();
     void details(const std::string& id);
     void download(const std::string& id);
-    void cancel();
-    void dismissProblem();
+    void cancel(const std::string& id);
+    void dismissProblem(const std::string& id);
     void rescan();
     bool remove(const std::string& id, const std::filesystem::path& playing = {});
     // Null until it has been fetched and decoded.
@@ -123,8 +139,8 @@ private:
     void browseLoop();
     void transferLoop();
     void pictureLoop();
-    void runTransfer(const std::string& id);
-    bool waitTurn(std::unique_lock<std::mutex>& lock);
+    void runTransfer(const std::string& id, const std::atomic<bool>& cancel);
+    bool waitTurn(std::unique_lock<std::mutex>& lock, const std::atomic<bool>& cancel);
     void scan();
     void publish(); // With mutex_ held.
     std::optional<Picture> loadPicture(const std::string& key, const std::string& source);
@@ -142,14 +158,18 @@ private:
     int sort_ = 0, page_ = 0;
     bool searched_ = false;
     unsigned generation_ = 0;
-    std::optional<std::string> wanted_;
+    std::deque<std::string> wanted_;
+    std::map<std::string, std::atomic<bool>> cancellations_;
+    bool cleaned_ = false;
+    std::mutex scanMutex_;
     std::deque<std::pair<std::string, std::string>> pictureJobs_;
     std::map<std::string, std::shared_ptr<const Picture>> pictures_;
     std::set<std::string> picturesAsked_;
     std::deque<std::chrono::steady_clock::time_point> recent_; // API requests in the last minute.
     std::chrono::steady_clock::time_point quietUntil_{};       // The server asked to wait.
-    std::atomic<bool> stopping_{false}, cancel_{false};
-    std::thread browse_, transfer_, picture_;
+    std::atomic<bool> stopping_{false};
+    std::thread browse_, picture_;
+    std::array<std::thread, 3> workers_;
 };
 
 } // namespace ascend::workshop

@@ -218,6 +218,11 @@ void checkResets()
     wasted.wheelsUp(); wasted.reset(); wasted.run(.3f); wasted.look({0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}); land(wasted);
     check(wasted.scorer().total() == 0 && wasted.scorer().resets() == 0 && wasted.scorer().lost().size() == 1,
           "a reset with no hit after it is taken back: " + told(wasted.scorer()));
+    Stage twice; // Only the newest reset is taken back; reaching it was the hit the one before needed.
+    twice.wheelsUp(); twice.reset(); twice.run(.3f); twice.reset(); twice.run(.3f);
+    twice.look({0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}); land(twice);
+    check(twice.scorer().resets() == 1 && twice.scorer().total() == 100 && twice.scorer().lost().size() == 1,
+          "only the last reset is taken back: " + told(twice.scorer()));
     Stage used;
     used.wheelsUp(); used.reset(); used.run(.2f); used.touch(); used.look({0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}); land(used);
     check(used.scorer().resets() == 1 && used.scorer().total() >= 100 && used.scorer().lost().empty(),
@@ -497,6 +502,19 @@ void checkMusty()
         s.flip(-1.f, 0.f);
         s.f.ball = s.f.position + roof * 130.f; s.f.touching = true; s.run(.05f); s.away(); s.run(.7f);
         check(earned(s.scorer(), Kind::musty) == 160, "a musty off a low dribble: " + told(s.scorer()));
+    }
+    for (const bool afterReset : {false, true}) {
+        // The ball met twice in one backflip is one musty, even if the flip's flag blinks between.
+        Stage s;
+        if (afterReset) { s.wheelsUp(); s.reset(); s.run(.2f); }
+        s.look(sky, behind); s.run(dt);
+        s.flip(-1.f, 0.f);
+        const auto meet = [&] { s.f.ball = s.f.position + Vec{0.f, -150.f, 30.f}; s.f.touching = true; s.run(.05f); s.away(); };
+        meet(); s.run(.1f);
+        s.f.dodging = false; s.run(dt); s.f.dodging = true; s.run(dt);
+        meet(); s.run(.7f);
+        check(count(s.scorer(), afterReset ? Kind::resetMusty : Kind::musty) == 1 && count(s.scorer(), Kind::airTouch) == 0,
+              "one flip, one musty: " + told(s.scorer()));
     }
 }
 

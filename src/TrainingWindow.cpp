@@ -496,6 +496,7 @@ void AscendTraining::Render()
         }
         if (headingFonts_) headingFonts_->SetTexID(headingTexture_.Get());
     }
+    trashTexture = smallIconTexture(trashIcon_.get());
     if (!menuDither_) menuDither_ = std::make_shared<MenuDither>();
     menuDither = static_cast<MenuDither*>(menuDither_.get());
     menuDither->prepare(menuDevice_.Get());

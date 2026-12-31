@@ -84,6 +84,18 @@ void fillMap(const Json& row, Map& map)
     map.name = oneLine(row["name"].text());
     map.author = oneLine(row["creditName"].text());
     if (map.author.empty()) map.author = oneLine(row["owner"]["name"].text());
+    auto summary = oneLine(row["summary"].text());
+    if (summary.empty()) summary = oneLine(row["description"].text());
+    if (summary.size() > 320) {
+        auto end = summary.rfind(' ', 317);
+        if (end == std::string::npos || end < 200) {
+            end = 317;
+            while ((static_cast<unsigned char>(summary[end]) & 0xc0) == 0x80) --end;
+        }
+        summary.resize(end);
+        summary += "...";
+    }
+    map.summary = summary == map.name ? std::string{} : std::move(summary);
     map.picture = row["bannerUrl"].text();
     map.downloads = std::max(0, row["downloadCount"].number());
 }
@@ -94,7 +106,7 @@ struct Handle {
     ~Handle() { close(); }
 };
 
-Answer fetchHttps(const std::string& address, const Sink& sink, const std::atomic<bool>& cancel)
+Answer fetchHttps(const std::string& address, const Sink& sink, const std::atomic<bool>& cancel, const Resume& resume)
 {
     Answer answer;
     const auto wide = widen(address.starts_with('/') ? host + address : address);
@@ -115,6 +127,11 @@ Answer fetchHttps(const std::string& address, const Sink& sink, const std::atomi
     request.value = WinHttpOpenRequest(connection.value, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
                                        WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
     if (!request.value) return answer;
+    if (resume.offset) {
+        const auto headers = L"Range: bytes=" + std::to_wstring(resume.offset) + L"-\r\nIf-Range: " + resume.etag + L"\r\n";
+        if (!WinHttpAddRequestHeaders(request.value, headers.c_str(), static_cast<DWORD>(headers.size()), WINHTTP_ADDREQ_FLAG_ADD))
+            return answer;
+    }
     DWORD off = WINHTTP_DISABLE_COOKIES;
     WinHttpSetOption(request.value, WINHTTP_OPTION_DISABLE_FEATURE, &off, sizeof(off));
 
@@ -149,17 +166,30 @@ Answer fetchHttps(const std::string& address, const Sink& sink, const std::atomi
             DWORD lengthSize = sizeof(length);
             const std::uint64_t total = WinHttpQueryHeaders(handle(), WINHTTP_QUERY_CONTENT_LENGTH, nullptr, length, &lengthSize, nullptr)
                 ? _wcstoui64(length, nullptr, 10) : 0;
+            wchar_t tag[256]{}, range[128]{};
+            DWORD tagSize = sizeof(tag), rangeSize = sizeof(range);
+            if (WinHttpQueryHeaders(handle(), WINHTTP_QUERY_ETAG, nullptr, tag, &tagSize, nullptr)
+                && tag[0] == L'"' && !std::wcspbrk(tag, L"\r\n")) answer.etag = tag;
+            // Never splice two different revisions, an unexpected slice, or a full response into the partial file.
+            const bool partial = status == 206 && resume.offset && answer.etag == resume.etag
+                && total == resume.total - resume.offset
+                && WinHttpQueryHeaders(handle(), WINHTTP_QUERY_CONTENT_RANGE, nullptr, range, &rangeSize, nullptr)
+                && L"bytes " + std::to_wstring(resume.offset) + L"-" + std::to_wstring(resume.total - 1)
+                    + L"/" + std::to_wstring(resume.total) == range;
+            const bool restart = status == 200 && resume.offset;
             std::vector<char> chunk(128 * 1024);
             std::uint64_t got = 0;
-            for (DWORD read = 0;;) {
+            DWORD read = 0;
+            const bool accepted = (!restart || (sink && sink(nullptr, 0, total))) && (status != 206 || partial);
+            while (accepted) {
                 if (cancel || !WinHttpReadData(handle(), chunk.data(), static_cast<DWORD>(chunk.size()), &read)) break;
                 if (!read) { whole = !total || got == total; break; }
                 got += read;
-                if (status == 200 && sink) { if (!sink(chunk.data(), read, total)) break; }
+                if ((status == 200 || partial) && sink) { if (!sink(chunk.data(), read, partial ? resume.total : total)) break; }
                 else if (answer.body.size() + read > 8u * 1024 * 1024) break;
                 else answer.body.append(chunk.data(), read);
             }
-            if (whole) answer.status = static_cast<int>(status);
+            if (whole) answer.status = partial ? 200 : static_cast<int>(status);
             answer.retryAfter = static_cast<int>(std::min<DWORD>(wait, 3600));
         }
     }
@@ -181,7 +211,7 @@ void writeRecord(const fs::path& folder, const Map& map)
 {
     std::ofstream out(folder / recordName, std::ios::binary | std::ios::trunc);
     out << "1\n" << oneLine(map.name) << '\n' << oneLine(map.author) << '\n' << oneLine(map.picture) << '\n'
-        << map.bytes << '\n' << map.downloads << '\n';
+        << map.bytes << '\n' << map.downloads << '\n' << oneLine(map.summary) << '\n';
 }
 
 bool readRecord(const fs::path& folder, Map& map)
@@ -192,6 +222,7 @@ bool readRecord(const fs::path& folder, Map& map)
         || !std::getline(in, map.picture) || !std::getline(in, bytes)) return false;
     map.bytes = std::strtoull(bytes.c_str(), nullptr, 10);
     if (std::getline(in, downloads)) map.downloads = std::atoi(downloads.c_str());
+    map.detailed = static_cast<bool>(std::getline(in, map.summary));
     return !map.name.empty();
 }
 
@@ -429,7 +460,7 @@ std::string choose(std::string_view pick, const std::vector<std::string>& favori
 Service::Service(fs::path folder, std::vector<fs::path> others, Fetch fetch)
     : folder_(std::move(folder)), others_(std::move(others)), fetch_(std::move(fetch)), shown_(std::make_shared<Snapshot>())
 {
-    transfer_ = std::thread([this] {
+    workers_[0] = std::thread([this] {
         // What a crash or a closed game left half done.
         std::error_code error;
         std::vector<fs::path> left;
@@ -437,8 +468,15 @@ Service::Service(fs::path folder, std::vector<fs::path> others, Fetch fetch)
             if (entry.path().filename().wstring().starts_with(L".part-")) left.push_back(entry.path());
         for (const auto& path : left) fs::remove_all(path, error);
         scan();
+        {
+            std::lock_guard lock(mutex_);
+            cleaned_ = true;
+        }
+        wake_.notify_all();
         transferLoop();
     });
+    for (std::size_t i = 1; i < workers_.size(); ++i)
+        workers_[i] = std::thread([this] { transferLoop(); });
     browse_ = std::thread([this] { browseLoop(); });
     picture_ = std::thread([this] { pictureLoop(); });
 }
@@ -447,10 +485,12 @@ Service::~Service()
 {
     {
         std::lock_guard lock(mutex_);
-        stopping_ = cancel_ = true;
+        stopping_ = true;
+        for (auto& entry : cancellations_) entry.second = true;
     }
     wake_.notify_all();
-    for (auto* thread : {&browse_, &transfer_, &picture_}) if (thread->joinable()) thread->join();
+    for (auto& worker : workers_) worker.join();
+    for (auto* thread : {&browse_, &picture_}) if (thread->joinable()) thread->join();
 }
 
 std::shared_ptr<const Snapshot> Service::snapshot() const
@@ -513,7 +553,7 @@ void Service::details(const std::string& id)
     {
         std::lock_guard lock(mutex_);
         const auto* map = state_.find(id);
-        if (!downloadableId(id) || (map && (map->detailed || map->installed)) || !detailsAsked_.insert(id).second) return;
+        if (!downloadableId(id) || (map && map->detailed) || !detailsAsked_.insert(id).second) return;
         // Only the map the player is on now matters.
         std::erase_if(jobs_, [&](const Job& job) {
             if (job.kind != Job::Kind::details) return false;
@@ -526,10 +566,10 @@ void Service::details(const std::string& id)
 }
 
 // At most so many requests a minute, and none while the server has asked for quiet.
-bool Service::waitTurn(std::unique_lock<std::mutex>& lock)
+bool Service::waitTurn(std::unique_lock<std::mutex>& lock, const std::atomic<bool>& cancel)
 {
     for (;;) {
-        if (stopping_) return false;
+        if (stopping_ || cancel) return false;
         const auto now = std::chrono::steady_clock::now();
         while (!recent_.empty() && now - recent_.front() > std::chrono::minutes(1)) recent_.pop_front();
         if (now < quietUntil_) return false;
@@ -549,14 +589,14 @@ void Service::browseLoop()
         const auto job = jobs_.front();
         jobs_.pop_front();
         if (job.kind == Job::Kind::page && job.generation != generation_) continue;
-        if (!waitTurn(lock)) {
+        if (!waitTurn(lock, stopping_)) {
             if (job.kind == Job::Kind::page && job.generation == generation_) { state_.browse = Browse::busy; publish(); }
             else detailsAsked_.erase(job.id);
             continue;
         }
         const auto path = job.kind == Job::Kind::page ? searchPath(query_, sort_, job.page) : "/api/v2/mods/" + job.id;
         lock.unlock();
-        const auto answer = fetch_(path, {}, stopping_);
+        const auto answer = fetch_(path, {}, stopping_, {});
         lock.lock();
         if (stopping_) return;
         if (answer.status == 429 || answer.status == 503)
@@ -567,8 +607,12 @@ void Service::browseLoop()
             if (answer.status == 200 && readDetails(answer.body, map)) {
                 const auto found = std::ranges::find(state_.results, job.id, &Map::id);
                 if (found != state_.results.end()) *found = map;
-                else state_.named.push_back(map);
-            } else detailsAsked_.erase(job.id);
+                const auto installed = std::ranges::find(state_.installed, job.id, &Map::id);
+                if (installed != state_.installed.end()) {
+                    installed->summary = map.summary;
+                    installed->detailed = true;
+                } else if (found == state_.results.end()) state_.named.push_back(map);
+            } else if (!state_.onDisk(job.id)) detailsAsked_.erase(job.id);
             publish();
             continue;
         }
@@ -593,61 +637,61 @@ void Service::download(const std::string& id)
 {
     {
         std::lock_guard lock(mutex_);
-        if (!downloadableId(id) || state_.onDisk(id) || (state_.transfer != Transfer::none && state_.transfer != Transfer::failed)) return;
-        cancel_ = false;
-        wanted_ = id;
-        state_.transfer = Transfer::waiting;
-        state_.transferId = id;
-        state_.problem.clear();
-        state_.done = state_.size = 0;
+        if (!downloadableId(id) || state_.onDisk(id) || cancellations_.contains(id)) return;
+        cancellations_.try_emplace(id, false);
+        wanted_.push_back(id);
+        state_.transfers[id] = Progress{Transfer::waiting};
         publish();
     }
     wake_.notify_all();
 }
 
-void Service::cancel()
+void Service::cancel(const std::string& id)
 {
     std::lock_guard lock(mutex_);
-    if (state_.transfer == Transfer::waiting || state_.transfer == Transfer::downloading || state_.transfer == Transfer::installing) cancel_ = true;
+    if (std::erase(wanted_, id)) {
+        cancellations_.erase(id);
+        state_.transfers.erase(id);
+        publish();
+    } else if (const auto it = cancellations_.find(id); it != cancellations_.end()) {
+        it->second = true;
+        wake_.notify_all();
+    }
 }
 
-void Service::dismissProblem()
+void Service::dismissProblem(const std::string& id)
 {
     std::lock_guard lock(mutex_);
-    if (state_.transfer != Transfer::failed) return;
-    state_.transfer = Transfer::none;
-    state_.transferId.clear();
-    state_.problem.clear();
+    if (state_.progress(id).transfer != Transfer::failed) return;
+    state_.transfers.erase(id);
     publish();
 }
 
 void Service::transferLoop()
 {
     for (;;) {
-        std::string id;
-        {
-            std::unique_lock lock(mutex_);
-            wake_.wait(lock, [this] { return stopping_ || wanted_; });
-            if (stopping_) return;
-            id = *std::exchange(wanted_, std::nullopt);
-        }
-        runTransfer(id);
+        std::unique_lock lock(mutex_);
+        wake_.wait(lock, [this] { return stopping_ || (cleaned_ && !wanted_.empty()); });
+        if (stopping_) return;
+        const auto id = std::move(wanted_.front());
+        wanted_.pop_front();
+        const auto& cancel = cancellations_.at(id);
+        lock.unlock();
+        runTransfer(id, cancel);
     }
 }
 
-void Service::runTransfer(const std::string& id)
+void Service::runTransfer(const std::string& id, const std::atomic<bool>& cancel)
 {
     const auto part = folder_ / fromUtf8(".part-" + id);
     std::error_code error;
-    const auto finish = [&](const std::string& problem) {
+    const auto finish = [&](const std::string& problem, bool installed = false) {
         fs::remove_all(part, error);
-        if (problem.empty() && !cancel_) scan();
+        if (installed) scan();
         std::lock_guard lock(mutex_);
-        const bool canceled = cancel_;
-        state_.transfer = problem.empty() || canceled ? Transfer::none : Transfer::failed;
-        if (state_.transfer == Transfer::none) state_.transferId.clear();
-        state_.problem = canceled ? std::string{} : problem;
-        state_.done = state_.size = 0;
+        if (problem.empty() || cancel) state_.transfers.erase(id);
+        else state_.transfers[id] = Progress{Transfer::failed, problem};
+        cancellations_.erase(id);
         publish();
     };
     static constexpr const char* unreachable = "Download failed. Check your connection.";
@@ -657,10 +701,10 @@ void Service::runTransfer(const std::string& id)
     map.id = id;
     {
         std::unique_lock lock(mutex_);
-        if (!waitTurn(lock)) { lock.unlock(); return finish(busy); }
+        if (!waitTurn(lock, cancel)) { lock.unlock(); return finish(busy); }
     }
-    auto answer = fetch_("/api/v2/mods/" + id, {}, cancel_);
-    if (cancel_) return finish("");
+    auto answer = fetch_("/api/v2/mods/" + id, {}, cancel, {});
+    if (cancel) return finish("");
     const auto limited = [&](const Answer& got) {
         if (got.status != 429 && got.status != 503) return false;
         std::lock_guard lock(mutex_);
@@ -678,50 +722,78 @@ void Service::runTransfer(const std::string& id)
     const auto zip = part / "map.zip";
     {
         std::lock_guard lock(mutex_);
-        state_.transfer = Transfer::downloading;
-        state_.size = map.bytes;
+        state_.transfers.at(id).transfer = Transfer::downloading;
+        state_.transfers.at(id).size = map.bytes;
         publish();
     }
     bool saved = true;
-    {
-        std::ofstream out(zip, std::ios::binary | std::ios::trunc);
-        std::uint64_t done = 0;
-        auto shown = std::chrono::steady_clock::now();
+    // A bad connection can trickle indefinitely without hitting a receive timeout.
+    // Give a slow connection one fresh session. Resume only with a strong validator.
+    Resume resume;
+    std::ofstream out(zip, std::ios::binary | std::ios::trunc);
+    std::uint64_t done = 0, expected = map.bytes;
+    const auto restart = [&] {
+        out.close();
+        if (!out) return saved = false;
+        out.open(zip, std::ios::binary | std::ios::trunc);
+        done = 0;
+        return saved = out.good();
+    };
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        auto window = std::chrono::steady_clock::now(), shown = window;
+        auto previous = done;
         answer = fetch_(map.file, [&](const char* data, std::size_t size, std::uint64_t total) {
+            if (total) expected = total;
+            if (!data) return restart();
             done += size;
             if (done > largestDownload || !out.write(data, static_cast<std::streamsize>(size))) return saved = false;
-            if (const auto now = std::chrono::steady_clock::now(); now - shown > std::chrono::milliseconds(80)) {
+            const auto now = std::chrono::steady_clock::now();
+            if (!attempt && now - window >= std::chrono::seconds(8)) {
+                if (done - previous < 512 * 1024 && expected > done + 1024 * 1024) return false;
+                window = now;
+                previous = done;
+            }
+            if (now - shown > std::chrono::milliseconds(80)) {
                 shown = now;
                 std::lock_guard lock(mutex_);
-                state_.done = done;
-                if (total) state_.size = total;
+                auto& job = state_.transfers.at(id);
+                job.done = done;
+                job.size = expected;
                 publish();
             }
             return true;
-        }, cancel_);
-        out.close();
-        saved = saved && out;
+        }, cancel, resume);
+        if (attempt || cancel || !saved || answer.status != 0) break;
+        if (done && done < expected && !answer.etag.empty()) resume = {done, expected, answer.etag};
+        else if (!restart()) break;
+        std::unique_lock lock(mutex_);
+        if (!waitTurn(lock, cancel)) { lock.unlock(); out.close(); return finish(busy); }
+        state_.transfers.at(id).done = done;
+        publish();
     }
-    if (cancel_) return finish("");
+    out.close();
+    saved = saved && out;
+    if (cancel) return finish("");
     if (!saved) return finish("The map could not be saved.");
     if (limited(answer)) return finish(busy);
     if (answer.status != 200) return finish(unreachable);
     {
         std::lock_guard lock(mutex_);
-        state_.transfer = Transfer::installing;
+        state_.transfers.at(id).transfer = Transfer::installing;
         publish();
     }
-    if (const auto problem = unpack(zip, part / "map", cancel_); !problem.empty() || cancel_) return finish(problem);
+    if (const auto problem = unpack(zip, part / "map", cancel); !problem.empty() || cancel) return finish(problem);
     writeRecord(part / "map", map);
     fs::remove_all(folder_ / fromUtf8(id), error);
     fs::rename(part / "map", folder_ / fromUtf8(id), error);
-    finish(error ? "The map could not be saved." : "");
+    finish(error ? "The map could not be saved." : "", !error);
 }
 
 void Service::rescan() { scan(); }
 
 void Service::scan()
 {
+    std::lock_guard serialize(scanMutex_);
     std::vector<Map> found;
     std::error_code error;
     for (const auto& entry : fs::directory_iterator(folder_, error)) {
@@ -731,7 +803,7 @@ void Service::scan()
         if (!entry.is_directory(skip) || !downloadableId(map.id) || !readRecord(entry.path(), map)) continue;
         map.package = findPackage(entry.path());
         if (map.package.empty()) continue;
-        map.installed = map.removable = map.detailed = true;
+        map.installed = map.removable = true;
         found.push_back(std::move(map));
     }
     std::set<std::string> seen;
@@ -759,6 +831,14 @@ void Service::scan()
     }
     std::ranges::stable_sort(found, {}, [](const Map& map) { return lower(map.name); });
     std::lock_guard lock(mutex_);
+    // Older installs have no summary line. Keep details fetched on selection across rescans.
+    for (auto& map : found) {
+        if (map.detailed) continue;
+        if (const auto* old = state_.onDisk(map.id); old && old->detailed) {
+            map.summary = old->summary;
+            map.detailed = true;
+        }
+    }
     state_.installed = std::move(found);
     publish();
 }
@@ -847,7 +927,7 @@ std::optional<Picture> Service::loadPicture(const std::string& key, const std::s
                 if (bytes.size() + size > 16u * 1024 * 1024) return false;
                 bytes.append(data, size);
                 return true;
-            }, stopping_);
+            }, stopping_, {});
             if (answer.status != 200 || bytes.empty()) return {};
             fs::create_directories(store, error);
             auto part = file;

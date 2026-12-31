@@ -325,11 +325,9 @@ void AscendTraining::ShowFreestyleStep(ascend::freestyle::End end)
         const auto same = std::ranges::find(run.lines, award.line, &FreestyleRuntime::Line::id);
         auto& line = same != run.lines.end() ? *same : run.lines.emplace_back();
         line = {.id = award.line, .words = "NO HIT, RESET LOST", .at = now};
-        const auto beat = std::ranges::find_if(run.beats, [&](const auto& b) { return b.line.id == award.line; });
-        if (beat != run.beats.end()) {
-            for (auto later = beat + 1; later != run.beats.end(); ++later) later->total -= beat->gain;
-            run.beats.erase(beat);
-        }
+        // The replay shows the reset paid and then taken back, at the moments each happened.
+        run.beats.push_back({run.rerun.path.empty() ? 0 : run.rerun.path.size() - 1, line, -award.points,
+                             (run.beats.empty() ? 0 : run.beats.back().total) - award.points});
     }
     run.shown = run.attempt.scorer().total();
     if (end == style::End::none || run.result != style::End::none) return;
@@ -472,7 +470,7 @@ void AscendTraining::FollowFreestyleReplay(bool finished)
         line = beat.line;
         line.at = finished ? std::chrono::steady_clock::time_point{} : now;
         run.shown = beat.total;
-        if (!finished) run.chimes.push_back(ascend::freestyle::soundLevel(beat.gain));
+        if (!finished && beat.gain > 0) run.chimes.push_back(ascend::freestyle::soundLevel(beat.gain));
     }
 }
 

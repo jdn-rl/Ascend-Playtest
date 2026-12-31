@@ -68,7 +68,7 @@ $version = [version]$Matches[1]
 $latest = $null
 if (-not $BuildOnly) {
     Connect-GitHub
-    $latest = @(Invoke-GitHub Get 'releases?per_page=20' | ForEach-Object { $_ } | Where-Object { -not $_.draft })[0]
+    $latest = @(Invoke-GitHub Get 'releases?per_page=20' | ForEach-Object { $_ } | Where-Object { -not $_.draft -and $_.tag_name -like 'v*' })[0]   # Not the maps release.
     if ($latest) {
         if ($latest.body -notmatch 'Source: ([0-9a-f]{40})') { throw "Release $($latest.tag_name) doesn't say which source it came from." }
         & git -C $repo merge-base --is-ancestor $Matches[1] HEAD

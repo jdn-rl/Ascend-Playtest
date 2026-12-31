@@ -74,7 +74,7 @@
 struct ImFontAtlas;
 namespace training { struct DeveloperTrialRow; }
 
-inline constexpr auto powerShotsVersion = "0.6.47";
+inline constexpr auto powerShotsVersion = "0.6.48";
 
 class AscendTraining final : public BakkesMod::Plugin::BakkesModPlugin,
                            public BakkesMod::Plugin::PluginWindow {
@@ -1247,7 +1247,7 @@ private:
     std::array<std::unique_ptr<ImageWrapper>, 3> senseiFaces_; // Neutral, happy, correcting.
     std::unique_ptr<ImageWrapper> hudPlates_;
     std::unique_ptr<ImageWrapper> trophyIcon_;
-    std::unique_ptr<ImageWrapper> glowDot_, statsIcon_, clockIcon_, historyIcon_, infoIcon_, labIcon_, benchmarkIcon_, hudBenchmarkIcon_, ringsIcon_, hudRingsIcon_, freestyleIcon_, workshopIcon_, hudWorkshopIcon_;
+    std::unique_ptr<ImageWrapper> glowDot_, statsIcon_, clockIcon_, historyIcon_, infoIcon_, labIcon_, benchmarkIcon_, hudBenchmarkIcon_, ringsIcon_, hudRingsIcon_, freestyleIcon_, workshopIcon_, hudWorkshopIcon_, trashIcon_;
     std::array<std::unique_ptr<ImageWrapper>, 2> stickIcons_;
     std::array<std::unique_ptr<ImageWrapper>, 17> playStationIcons_;
     std::array<std::unique_ptr<ImageWrapper>, 7> rankIcons_;
@@ -1365,7 +1365,7 @@ private:
     char workshopSearch_[96]{};
     std::string workshopSearched_, workshopSelected_, workshopNotice_, workshopRestingOn_;
     double workshopTypedAt_ = -10., workshopRestedAt_ = 0.;
-    bool workshopTabPicked_ = false, workshopInstalledTab_ = false, workshopScrollTop_ = false, workshopDeleteAsked_ = false;
+    bool workshopTabPicked_ = false, workshopInstalledTab_ = false, workshopFavoritesOnly_ = false, workshopScrollTop_ = false, workshopDeleteAsked_ = false;
     bool workshopLanding_ = false;
     bool workshopFromWarmup_ = false; // Opened by the warmup builder, so Back returns there.
     bool workshopConfirmed_ = false; // The controller confirmed on the picked map.

@@ -230,6 +230,7 @@ void AscendTraining::onLoad()
     aerialIcon_ = loadMenuIcon("AerialShots.png", true);
     freestyleIcon_ = loadMenuIcon("Freestyle.png");
     workshopIcon_ = loadMenuIcon("Workshop.png");
+    trashIcon_ = loadMenuIcon("AscendTrash.png");
     hudWorkshopIcon_ = loadMenuIcon("Workshop.png", true);
     groundGameIcon_ = loadMenuIcon("GroundGame.png", true);
     offenceIcon_ = loadMenuIcon("BetterTrainingOffence.png", true);

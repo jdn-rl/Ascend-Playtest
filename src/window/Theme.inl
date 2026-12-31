@@ -98,14 +98,23 @@ bool wrappedInput(const char* label, training::WrappedText& draft, ImVec2 size, 
     return submit;
 }
 
+// The one trash can, the player's own artwork (assets/AscendTrash.png), white so each button can ink it. Render()
+// sets it before anything is drawn.
+ImTextureID trashTexture{};
+
+// size is the icon's height and width: the artwork is centred in a square.
+void paintTrash(ImDrawList& draw, ImVec2 centre, float size, ImU32 ink)
+{
+    if (!trashTexture) return;
+    const float side = std::round(size);
+    const ImVec2 min{std::floor(centre.x - side * .5f), std::floor(centre.y - side * .5f)};
+    draw.AddImage(trashTexture, min, {min.x + side, min.y + side}, {0.f, 0.f}, {1.f, 1.f}, ink);
+}
+
+// In the middle of a 30px button whose corner is min.
 void drawTrash(ImVec2 min, ImU32 ink)
 {
-    auto* draw = ImGui::GetWindowDrawList();
-    draw->AddLine({min.x + 9.f, min.y + 9.f}, {min.x + 21.f, min.y + 9.f}, ink, 1.5f);
-    draw->AddLine({min.x + 12.f, min.y + 6.f}, {min.x + 18.f, min.y + 6.f}, ink, 1.5f);
-    draw->AddRect({min.x + 10.f, min.y + 11.f}, {min.x + 20.f, min.y + 23.f}, ink, 1.f, 0, 1.5f);
-    draw->AddLine({min.x + 13.f, min.y + 13.f}, {min.x + 13.f, min.y + 21.f}, ink);
-    draw->AddLine({min.x + 17.f, min.y + 13.f}, {min.x + 17.f, min.y + 21.f}, ink);
+    paintTrash(*ImGui::GetWindowDrawList(), {min.x + 15.f, min.y + 15.f}, 19.f, ink);
 }
 
 void paintTrainingNote(std::string_view note, ImVec4 ink, float width, bool strike = false)

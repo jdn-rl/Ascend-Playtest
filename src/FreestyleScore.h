@@ -320,6 +320,7 @@ private:
         Source source = Source::jump;
         float cancel = 0.f, roll = 0.f, yaw = 0.f; // Seconds of each held in the first half second.
         float touchAt = -1.f;   // The light touch that starts a TKO.
+        bool flicked = false;   // Its flick or musty has been paid. One flip has one.
         float turned = 0.f, inward = 0.f, outward = 0.f; // The spin on the way to it.
     };
     // What happened since the wheels last had something under them.
@@ -408,7 +409,8 @@ private:
 
     void watchFlip(const Frame& f, float dt)
     {
-        if (f.dodging && !last_.dodging) {
+        // One flip's flag can blink. Nothing gives a second flip this soon without a reset or a landing, which forget the first.
+        if (f.dodging && !last_.dodging && !(flip_ && at_ - flip_->at < .4f)) {
             Flip flip;
             flip.at = at_;
             flip.forward = f.dodgeForward; flip.side = f.dodgeSide;
@@ -500,16 +502,19 @@ private:
         const auto touch = *pending_;
         pending_.reset();
         if (touch.inFlip && since_.flip && touch.at - since_.flip->at < .55f) {
-            const auto& flip = *since_.flip;
+            auto& flip = *since_.flip;
+            if (flip.flicked) return; // Meeting the ball again in the same flip is part of that flick.
             // A backflip into the ball from a level car is only a hit.
             const bool back = flip.forward < -.7f && flip.up.z <= limits::mustyRoof
                 && std::abs(flip.nose.z) >= limits::mustyNose && !touch.underWheels;
             if (flip.source != Source::jump) { // Off a reset, whether the ball or the ceiling gave it.
+                flip.flicked = true;
                 if (back) add({.kind = Kind::resetMusty, .points = points::repeated(points::resetMusty, ++resetMusties_), .count = resetMusties_});
                 else add({.kind = Kind::flick, .points = points::repeated(points::flick, ++flicks_), .count = flicks_});
                 return;
             }
             if (back) {
+                flip.flicked = true;
                 add({.kind = Kind::musty, .points = points::repeated(points::musty, ++musties_), .count = musties_});
                 return;
             }
@@ -531,7 +536,8 @@ private:
         ++resets_;
         const int extra = kind == Reset::plain ? 0 : kind == Reset::maktuf360 ? points::spinning : points::named;
         add({.kind = Kind::reset, .reset = kind, .points = points::reset(resets_) + extra, .count = resets_});
-        unhit_.push_back(awards_.size() - 1);
+        // Meeting the ball again for this one settles the ones before it: only the newest can still be taken back.
+        unhit_.assign(1, awards_.size() - 1);
         halfTurns_ = streak_ = rollLine_ = 0;
         rolled_ = 0.f;
         since_ = {};

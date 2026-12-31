@@ -60,7 +60,7 @@ std::string row(const std::string& id, const std::string& name, const char* more
 std::string pageOf(const std::string& rows, int total) { return "{\"items\":[" + rows + "],\"total\":" + std::to_string(total) + "}"; }
 std::string pageFor(const std::string& id, const std::string& name)
 {
-    return "{\"publicId\":\"" + id + "\",\"name\":\"" + name + "\",\"contentType\":\"map\",\"creditName\":\"Maker\",\"releases\":["
+    return "{\"publicId\":\"" + id + "\",\"name\":\"" + name + "\",\"contentType\":\"map\",\"creditName\":\"Maker\",\"summary\":\"Fly through ten gates.\",\"releases\":["
         "{\"submittedAt\":\"2025-01-01\",\"files\":[{\"fileName\":\"old.zip\",\"sizeBytes\":10,\"downloadUrl\":\"/api/v2/files/old1/download\"}]},"
         "{\"submittedAt\":\"2026-01-01\",\"files\":[{\"fileName\":\"readme.txt\",\"sizeBytes\":10,\"downloadUrl\":\"/api/v2/files/txt1/download\"},"
         "{\"fileName\":\"New.ZIP\",\"sizeBytes\":5000,\"downloadUrl\":\"/api/v2/files/new1/download\"}]}]}";
@@ -128,7 +128,7 @@ void runsTheService(const fs::path& root)
     std::atomic<int> status{200}, asked{0}, files{0};
     std::atomic<bool> hold{false};
     std::string zip = zipOf({{"n.udk", mapBytes}});
-    const Fetch fetch = [&](const std::string& path, const Sink& sink, const std::atomic<bool>& cancel) {
+    const Fetch fetch = [&](const std::string& path, const Sink& sink, const std::atomic<bool>& cancel, const Resume&) {
         Answer answer;
         answer.status = status;
         answer.retryAfter = 1;
@@ -168,17 +168,31 @@ void runsTheService(const fs::path& root)
 
         hold = true;
         service.download("aaa111");
-        check(within([&] { return service.snapshot()->transfer == Transfer::downloading; }), "downloading");
+        check(within([&] { return service.snapshot()->progress("aaa111").transfer == Transfer::downloading; }), "downloading");
         service.download("bbb222");
-        check(service.snapshot()->transferId == "aaa111", "one at a time");
-        service.cancel();
-        check(within([&] { return service.snapshot()->transfer == Transfer::none; }) && !service.snapshot()->onDisk("aaa111"), "cancel leaves nothing");
+        service.download("bbb222");
+        service.download("ccc333");
+        service.download("ddd444");
+        check(within([&] { return files == 3; }) && service.snapshot()->progress("ddd444").transfer == Transfer::waiting,
+              "three independent transfers, no duplicates, fourth queued");
+        service.cancel("ddd444");
+        service.cancel("aaa111");
+        check(within([&] { return !service.snapshot()->progress("aaa111").active(); })
+              && service.snapshot()->progress("bbb222").active() && !service.snapshot()->onDisk("aaa111"), "cancel only one");
+        service.cancel("bbb222");
+        service.cancel("ccc333");
+        check(within([&] { return service.snapshot()->transfers.empty(); }) && files == 3, "queued cancellation never fetched");
         check(!fs::exists(maps / ".part-aaa111"), "not even a file");
+        for (const auto id : {"aaa111", "eee555", "fff666", "ggg777"}) service.download(id);
+        check(within([&] { return files == 6; }), "the pool fills again");
         hold = false;
-        service.download("aaa111");
-        check(within([&] { return service.snapshot()->onDisk("aaa111") != nullptr; }), "installed");
+        check(within([&] {
+            const auto shot = service.snapshot();
+            return shot->transfers.empty() && shot->onDisk("aaa111") && shot->onDisk("eee555")
+                && shot->onDisk("fff666") && shot->onDisk("ggg777");
+        }), "all concurrent installs and the queued map survive rescans");
         const auto map = *service.snapshot()->onDisk("aaa111");
-        check(map.author == "Maker" && map.removable && map.package.filename() == "n.udk" && fs::exists(map.package), "with its name and creator");
+        check(map.author == "Maker" && map.summary == "Fly through ten gates." && map.removable && map.package.filename() == "n.udk" && fs::exists(map.package), "with its name and creator");
         check(!service.remove("aaa111", map.package), "the map being played stays");
         const auto now = service.snapshot();
         check(choose("aaa111", {}, *now) == "aaa111" && choose("gone99", {}, *now).empty(), "a warmup plays the map it names, or none");
@@ -187,7 +201,7 @@ void runsTheService(const fs::path& root)
 
         zip = "broken";
         service.download("bbb222");
-        check(within([&] { return service.snapshot()->transfer == Transfer::failed; }) && !service.snapshot()->problem.empty(), "a damaged map says so");
+        check(within([&] { return service.snapshot()->progress("bbb222").transfer == Transfer::failed; }) && !service.snapshot()->progress("bbb222").problem.empty(), "a damaged map says so");
         zip = zipOf({{"b.upk", mapBytes}});
         service.download("bbb222");
         check(within([&] { return service.snapshot()->onDisk("bbb222") != nullptr; }), "and can be tried again");
@@ -210,14 +224,57 @@ void runsTheService(const fs::path& root)
         check(within([&] { return service.snapshot()->browse == Browse::busy; }) && asked == before, "and nothing is sent until then");
         hold = true;
     }
+    write(maps / "old123/ascend-map.txt", "1\nOld track\nMaker\n\n5000\n123\n");
+    write(maps / "old123/track.udk", mapBytes);
     Service again(maps, {}, fetch);
     check(within([&] { return again.snapshot()->onDisk("aaa111") != nullptr; }) && again.snapshot()->onDisk("aaa111")->name == "Map aaa111", "still there next time");
+    again.details("old123");
+    check(within([&] { const auto shot = again.snapshot(); const auto* map = shot->onDisk("old123");
+        return map && map->summary == "Fly through ten gates." && map->name == "Old track"; }), "old installs gain summaries");
+    again.rescan();
+    check(again.snapshot()->onDisk("old123")->detailed, "rescan keeps the summary");
+}
+
+void slowConnection(const fs::path& root)
+{
+    const auto zip = zipOf({{"track.udk", mapBytes}});
+    std::atomic<int> attempts{0};
+    const Fetch fetch = [&](const std::string& path, const Sink& sink, const std::atomic<bool>&, const Resume& resume) {
+        Answer answer;
+        if (!sink) {
+            answer.status = 200;
+            answer.body = pageFor(path.substr(13), "Test");
+        } else if (++attempts == 1) {
+            Sleep(8050);
+            answer.etag = L"\"file1\"";
+            if (sink(zip.data(), 12, 8000000)) answer.status = 500;
+        } else if (resume.offset == 12 && resume.etag == L"\"file1\"" && resume.total == 8000000) {
+            if (sink(zip.data() + 12, zip.size() - 12, zip.size())) answer.status = 200;
+        }
+        return answer;
+    };
+    Service service(root, {}, fetch);
+    service.download("slow01");
+    check(within([&] { return service.snapshot()->onDisk("slow01") != nullptr; }, 13000)
+          && attempts == 2, "slow download reconnects once at the exact offset and extracts");
 }
 
 // Not part of the tests: one real search, one picture and one real download.
-int live(const fs::path& root, const char* id)
+int live(const fs::path& root, const char* id, bool interrupt)
 {
-    Service service(root, {});
+    const auto network = httpsFetch();
+    std::atomic<bool> resumed{false};
+    const Fetch fetch = [&](const std::string& path, const Sink& sink, const std::atomic<bool>& cancel, const Resume& resume) {
+        if (!interrupt || !path.starts_with("/api/v2/files/")) return network(path, sink, cancel, resume);
+        std::uint64_t seen = 0;
+        return network(path, [&](const char* data, std::size_t size, std::uint64_t total) {
+            if (resume.offset && data && !seen) resumed = true;
+            if (!sink(data, size, total)) return false;
+            seen += size;
+            return resume.offset || seen < 1024 * 1024;
+        }, cancel, resume);
+    };
+    Service service(root, {}, fetch);
     service.search("dribble", 0);
     if (!within([&] { return service.snapshot()->browse != Browse::loading; }, 20000)) return 1;
     auto shot = service.snapshot();
@@ -230,22 +287,24 @@ int live(const fs::path& root, const char* id)
     const auto started = GetTickCount64();
     service.download(id);
     std::uint64_t most = 0;
-    within([&] { const auto now = service.snapshot(); most = std::max(most, now->done); return now->transfer == Transfer::none || now->transfer == Transfer::failed; }, 170000);
+    within([&] { const auto now = service.snapshot(); most = std::max(most, now->progress(id).done); return !now->progress(id).active(); }, 170000);
     shot = service.snapshot();
     const auto* map = shot->onDisk(id);
-    std::printf("download %s: %s, %llu bytes seen, %.1f s\n", id, map ? map->package.string().c_str() : shot->problem.c_str(), most, (GetTickCount64() - started) / 1000.);
-    return map && picture ? 0 : 1;
+    std::printf("download %s: %s, %llu bytes seen, %.1f s\n", id, map ? map->package.string().c_str() : shot->progress(id).problem.c_str(), most, (GetTickCount64() - started) / 1000.);
+    if (interrupt) std::printf("Resumed partial file: %s\n", resumed ? "yes" : "no");
+    return map && picture && (!interrupt || resumed) ? 0 : 1;
 }
 } // namespace
 
 int main(int count, char** arguments)
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    if (count > 3 && !std::strcmp(arguments[1], "--live")) return live(arguments[2], arguments[3]);
+    if (count > 3 && !std::strcmp(arguments[1], "--live")) return live(arguments[2], arguments[3], count > 4 && !std::strcmp(arguments[4], "--interrupt"));
     const auto root = fs::temp_directory_path() / ("ascend-workshop-" + std::to_string(GetCurrentProcessId()));
     readsAnswers();
     unpacksSafely(root / "zips");
     runsTheService(root);
+    slowConnection(root / "slow");
     fs::remove_all(root);
     std::printf("%d workshop checks passed\n", checks);
 }

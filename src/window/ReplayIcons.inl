@@ -86,18 +86,6 @@ void paintPencil(ImDrawList& draw, ImVec2 centre, float size, ImU32 ink)
     draw.AddTriangleFilled(at(-.55f, 0.f), at(-.43f, -.065f), at(-.43f, .065f), ink);
 }
 
-void paintTrash(ImDrawList& draw, ImVec2 centre, float size, ImU32 ink)
-{
-    const auto at = [&](float x, float y) { return ImVec2{centre.x + size * x, centre.y + size * y}; };
-    const float line = std::max(1.4f, size * .08f);
-    draw.AddLine(at(-.44f, -.28f), at(.44f, -.28f), ink, line);
-    const ImVec2 handle[]{at(-.16f, -.28f), at(-.13f, -.46f), at(.13f, -.46f), at(.16f, -.28f)};
-    draw.AddPolyline(handle, 4, ink, false, line);
-    const ImVec2 can[]{at(-.33f, -.28f), at(-.26f, .48f), at(.26f, .48f), at(.33f, -.28f)};
-    draw.AddPolyline(can, 4, ink, false, line);
-    for (const float x : {-.11f, .11f}) draw.AddLine(at(x, -.10f), at(x * .9f, .30f), ink, line);
-}
-
 // An arrow down onto a line.
 void paintDownload(ImDrawList& draw, ImVec2 centre, float size, ImU32 ink)
 {

@@ -245,19 +245,19 @@
             // Workshop: the one button gets the picked map, stops that, or plays it.
             namespace ws = ascend::workshop;
             const auto* picked = workshopPage ? workshop->find(workshopSelected_) : nullptr;
-            const bool transferring = workshop->transfer != ws::Transfer::none && workshop->transfer != ws::Transfer::failed;
-            const bool pickedTransfer = picked && transferring && workshop->transferId == picked->id;
-            if (transferring && workshopPage && !pickedTransfer) {
-                const auto* other = workshop->find(workshop->transferId);
-                const int percent = workshop->size ? static_cast<int>(workshop->done * 100 / workshop->size) : 0;
-                const auto words = "Downloading " + (other ? other->name : std::string("a map")) + "  " + std::to_string(percent) + "%";
+            const auto* job = picked ? &workshop->progress(picked->id) : nullptr;
+            const bool pickedTransfer = job && job->active();
+            const auto active = workshopPage ? std::ranges::count_if(workshop->transfers,
+                [](const auto& entry) { return entry.second.active(); }) : 0;
+            if (active && (!pickedTransfer || active > 1)) {
+                const auto words = std::to_string(active) + (active == 1 ? " download in progress" : " downloads in progress");
                 paintClipped(*ImGui::GetWindowDrawList(), {footerCursorX, footerY(42) + 21.f - ImGui::GetFontSize() * .5f},
                              footerRight - 160.f - arenaFavoriteWidth - 14.f, words, theme.secondary);
             }
             const auto* action = warmupIntro ? nullptr
                 : workshopPage ? (!picked ? nullptr : pickedTransfer ? "Cancel" : picked->installed
                     ? (progress.workshopMap == picked->id && !progress.warmupActive ? "Resume" : "Play")
-                    : workshop->transfer == ws::Transfer::failed && workshop->transferId == picked->id ? "Try Again" : "Download")
+                    : job->transfer == ws::Transfer::failed ? "Try Again" : "Download")
                 : aimPage ? (progress.aimActive && progress.applied.aim == settings.aim ? "Resume" : "Play")
                 : resumeRings ? "Resume"
                 : freestylePage && progress.freestyleActive ? "Resume"
@@ -281,7 +281,7 @@
             const bool oddMap = matchPage && !settings.botMatchRandomFavorite && arenas
                 && std::ranges::any_of(*arenas, [&](const auto& arena) { return arena.id == settings.botMatchArena && !arena.regular; });
             const bool ready = !oddMap && !emptyFilter && (!warmupBuilder || hasPlayableWarmup(settings.warmupBlocks))
-                && (!workshopPage || pickedTransfer || (picked && picked->installed) || !transferring);
+                && (!workshopPage || picked);
             const float rightReserved = (action ? 160.f : 0.f) + arenaFavoriteWidth
                 + (showFreePlay ? freePlayWidth + 12.f : 0.f) + (showWarmupSave ? 152.f : 0.f);
             if (action) {
@@ -304,7 +304,7 @@
                 primaryDrawn = true;
                 if (!ready) { ImGui::PopItemFlag(); ImGui::PopStyleVar(); }
                 if (playPressed && ready && workshopPage && !picked->installed) {
-                    if (pickedTransfer) workshopMaps_->cancel();
+                    if (pickedTransfer) workshopMaps_->cancel(picked->id);
                     else workshopMaps_->download(picked->id);
                 } else if (playPressed && ready) {
                     if (workshopPage) {

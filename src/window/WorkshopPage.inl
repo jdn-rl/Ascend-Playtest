@@ -4,6 +4,7 @@
             namespace ws = ascend::workshop;
             if (!workshopTabPicked_) {
                 workshopTabPicked_ = true;
+                workshopFavoritesOnly_ = false;
                 workshopInstalledTab_ = !workshop->installed.empty();
             }
             // The controller starts on the maps, once they are here, not on the tabs above them.
@@ -26,19 +27,21 @@
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8.f, 8.f});
             const auto installedTab = workshop->installed.empty() ? std::string("Installed###workshop_installed")
                 : "Installed (" + std::to_string(workshop->installed.size()) + ")###workshop_installed";
-            const std::array<const char*, 2> tabs{"Browse", installedTab.c_str()};
-            const float tabsWidth = std::max(230.f, ImGui::CalcTextSize("Browse").x
-                + ImGui::CalcTextSize(installedTab.c_str(), nullptr, true).x + 4.f * ImGui::GetStyle().FramePadding.x + 24.f);
-            int tab = workshopInstalledTab_ ? 1 : 0;
-            if (choiceButtons(menu, tabs.data(), 2, tab, theme, tabsWidth)) {
-                workshopInstalledTab_ = tab == 1;
+            const std::array<const char*, 3> tabs{"Browse", installedTab.c_str(), "Favorites"};
+            const float tabsWidth = 84.f + ImGui::CalcTextSize("Browse").x + ImGui::CalcTextSize("Favorites").x
+                + ImGui::CalcTextSize(installedTab.c_str(), nullptr, true).x;
+            int tab = workshopFavoritesOnly_ ? 2 : workshopInstalledTab_ ? 1 : 0;
+            if (choiceButtons(menu, tabs.data(), 3, tab, theme, tabsWidth)) {
+                if (workshopInstalledTab_ != (tab != 0)) workshopSearch_[0] = '\0';
+                workshopInstalledTab_ = tab != 0;
+                workshopFavoritesOnly_ = tab == 2;
                 workshopScrollTop_ = true;
                 workshopDeleteAsked_ = false;
             }
             const float sortWidth = workshopInstalledTab_ ? 0.f : 176.f;
             ImGui::SameLine();
             ImGui::SetNextItemWidth(listWidth - tabsWidth - 8.f - (sortWidth > 0.f ? sortWidth + 8.f : 0.f));
-            if (ImGui::InputTextWithHint("##workshop_search", workshopInstalledTab_ ? "Search your maps" : "Search ModifyApp",
+            if (ImGui::InputTextWithHint("##workshop_search", workshopInstalledTab_ ? "Search your maps" : "Search",
                                          workshopSearch_, sizeof(workshopSearch_)))
                 workshopTypedAt_ = ImGui::GetTime();
             if (!workshopInstalledTab_) {
@@ -65,7 +68,8 @@
             if (workshopInstalledTab_) {
                 const auto words = lower(workshopSearch_);
                 for (const auto& map : workshop->installed)
-                    if (lower(map.name).find(words) != std::string::npos || lower(map.author).find(words) != std::string::npos)
+                    if ((!workshopFavoritesOnly_ || starred(map.id)) && (lower(map.name).find(words) != std::string::npos
+                        || lower(map.author).find(words) != std::string::npos))
                         shown.push_back(&map);
                 std::ranges::stable_partition(shown, [&](const auto* map) { return starred(map->id); });
             } else for (const auto& map : workshop->results) {
@@ -86,6 +90,7 @@
                     workshopNotice_ = "Leave this map to delete it.";
                 else workshopTextures_.erase(gone.id);
             };
+            if (shown.empty()) workshopSelected_.clear();
             const float gridHeight = std::max(80.f, origin.y + bodyHeight - ImGui::GetCursorScreenPos().y);
             ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
             ImGui::BeginChild("##workshop_grid", {listWidth, gridHeight}, false);
@@ -93,7 +98,7 @@
             const float listScroll = menu.scrollSide(1);
             if (std::exchange(workshopScrollTop_, false)) ImGui::SetScrollY(0.f);
             {
-                const int columns = listWidth >= 960.f ? 3 : 2;
+                constexpr int columns = 3;
                 constexpr float tileGap = 12.f, nameSize = 17.f, words = 58.f;
                 const float gutter = ImGui::GetCurrentWindow()->ScrollbarY ? 0.f : ImGui::GetStyle().ScrollbarSize;
                 const float tileWidth = std::floor((ImGui::GetContentRegionAvail().x - gutter - (columns - 1) * tileGap) / columns);
@@ -173,9 +178,11 @@
                             chip({min.x + 8.f, foot - 8.f}, "Playing", color(theme.accent), selectedInk(theme));
                         else if (map.installed && !workshopInstalledTab_)
                             chip({min.x + 8.f, foot - 8.f}, "Installed", IM_COL32(8, 10, 14, 205), ImVec4{1.f, 1.f, 1.f, 1.f});
-                        if (workshop->transferId == map.id && workshop->transfer != ws::Transfer::none && workshop->transfer != ws::Transfer::failed) {
-                            const float share = workshop->transfer == ws::Transfer::installing ? 1.f
-                                : workshop->size ? static_cast<float>(static_cast<double>(workshop->done) / static_cast<double>(workshop->size)) : 0.f;
+                        if (const auto& job = workshop->progress(map.id); job.active()) {
+                            if (job.transfer == ws::Transfer::waiting)
+                                chip({min.x + 8.f, foot - 8.f}, "Queued", IM_COL32(8, 10, 14, 205), theme.text);
+                            const float share = job.transfer == ws::Transfer::installing ? 1.f
+                                : job.size ? static_cast<float>(static_cast<double>(job.done) / static_cast<double>(job.size)) : 0.f;
                             draw.AddRectFilled({min.x, foot - 6.f}, {max.x, foot}, IM_COL32(0, 0, 0, 190));
                             draw.AddRectFilled({min.x, foot - 6.f}, {min.x + tileWidth * std::min(1.f, share), foot}, color(theme.accent));
                         }
@@ -194,9 +201,22 @@
                             paintClipped(draw, {min.x + 10.f, std::floor(foot + 8.f)}, right, map.name, theme.text);
                             if (face) ImGui::PopFont();
                             std::string under = map.author.empty() ? std::string("On this PC") : map.author;
-                            if (map.downloads > 0) under += ",  " + ws::countText(map.downloads) + (map.downloads == 1 ? " download" : " downloads");
+                            const float available = right - min.x - 10.f;
+                            const auto fits = [&](const std::string& text) {
+                                return ImGui::GetFont()->CalcTextSizeA(fine, FLT_MAX, 0.f, text.c_str()).x <= available;
+                            };
+                            if (map.downloads > 0) {
+                                const auto withCount = under + ",  " + ws::countText(map.downloads) + (map.downloads == 1 ? " download" : " downloads");
+                                if (fits(withCount)) under = withCount;
+                            }
                             const bool refused = picked && !workshopNotice_.empty();
                             if (refused) under = workshopNotice_;
+                            if (!fits(under)) {
+                                const char* end = nullptr;
+                                const float dots = ImGui::GetFont()->CalcTextSizeA(fine, FLT_MAX, 0.f, "...").x;
+                                ImGui::GetFont()->CalcTextSizeA(fine, available - dots, 0.f, under.c_str(), nullptr, &end);
+                                if (end) under = under.substr(0, end - under.c_str()) + "...";
+                            }
                             draw.PushClipRect(min, {right, max.y}, true);
                             draw.AddText(ImGui::GetFont(), fine, {min.x + 10.f, foot + 35.f}, color(refused ? warn : theme.secondary), under.c_str());
                             draw.PopClipRect();
@@ -213,10 +233,10 @@
                     }
                     if (trashClicked) ask();
                     else if (asking) {
-                        constexpr float deleteWidth = 80.f, keepWidth = 68.f;
-                        const float y = foot + 12.f, keepAt = max.x - 8.f - keepWidth;
-                        paintClipped(draw, {min.x + 10.f, std::floor(foot + (words - ImGui::GetFontSize()) * .5f)},
-                                     keepAt - deleteWidth - 14.f, "Delete map?", theme.text);
+                        constexpr float deleteWidth = 76.f, keepWidth = 62.f;
+                        const float y = foot + 19.f, keepAt = max.x - 8.f - keepWidth;
+                        paintClipped(draw, {min.x + 10.f, foot - 3.f},
+                                     max.x - 8.f, "Delete map?", theme.text);
                         ImGui::SetCursorScreenPos({keepAt - 6.f - deleteWidth, y});
                         ImGui::PushStyleColor(ImGuiCol_Button, blend(theme.panel, warn, .38f));
                         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, blend(theme.panel, warn, .52f));
@@ -244,9 +264,9 @@
 
                 const bool unreachable = !workshopInstalledTab_ && (workshop->browse == ws::Browse::offline || workshop->browse == ws::Browse::busy);
                 const char* say = unreachable ? (workshop->browse == ws::Browse::busy ? "ModifyApp is busy. Try again in a few minutes." : "Can't reach ModifyApp.")
-                    : count ? nullptr : workshopInstalledTab_ && !workshopSearch_[0] ? "No maps installed" : "No maps found";
+                    : count ? nullptr : workshopFavoritesOnly_ && !workshopSearch_[0] ? "No favorites yet" : workshopInstalledTab_ && !workshopSearch_[0] ? "No maps installed" : "No maps found";
                 if (say) {
-                    const char* fix = unreachable ? "Try Again###workshop_fix" : workshopInstalledTab_ && !workshopSearch_[0] ? "Browse Maps###workshop_fix" : nullptr;
+                    const char* fix = unreachable ? "Try Again###workshop_fix" : workshopInstalledTab_ && !workshopFavoritesOnly_ && !workshopSearch_[0] ? "Browse Maps###workshop_fix" : nullptr;
                     const float middle = count ? ImGui::GetCursorScreenPos().y + 34.f : std::floor(grid.y + gridHeight * .40f);
                     const float wide = headings.width(say, 21.f);
                     headings.paint(draw, say, 21.f, {std::floor(grid.x + (listWidth - gutter - wide) * .5f), middle - 24.f}, color(theme.text));
@@ -304,22 +324,26 @@
                 ImGui::TextUnformatted(facts.c_str());
                 ImGui::PopStyleColor();
                 ImGui::Dummy({0.f, 6.f});
-                const bool mine = workshop->transferId == map->id;
-                if (mine && workshop->transfer == ws::Transfer::failed) {
+                const auto& job = workshop->progress(map->id);
+                if (job.transfer == ws::Transfer::failed) {
                     ImGui::PushStyleColor(ImGuiCol_Text, heatmapInk(theme, false));
-                    ImGui::TextWrapped("%s", workshop->problem.c_str());
+                    ImGui::TextWrapped("%s", job.problem.c_str());
                     ImGui::PopStyleColor();
-                } else if (mine && workshop->transfer != ws::Transfer::none) {
-                    const bool installing = workshop->transfer == ws::Transfer::installing;
-                    const float share = installing ? 1.f : workshop->size
-                        ? std::min(1.f, static_cast<float>(static_cast<double>(workshop->done) / static_cast<double>(workshop->size))) : 0.f;
+                } else if (job.active()) {
+                    const bool installing = job.transfer == ws::Transfer::installing;
+                    const float share = installing ? 1.f : job.size
+                        ? std::min(1.f, static_cast<float>(static_cast<double>(job.done) / static_cast<double>(job.size))) : 0.f;
                     const auto bar = ImGui::GetCursorScreenPos();
                     draw.AddRectFilled(bar, {bar.x + width, bar.y + 8.f}, color(cardTint(theme, .30f)), 2.f);
                     if (share > 0.f) draw.AddRectFilled(bar, {bar.x + width * share, bar.y + 8.f}, color(theme.accent), 2.f);
                     ImGui::Dummy({width, 12.f});
-                    const auto done = installing ? std::string("Installing") : workshop->transfer == ws::Transfer::waiting ? std::string("Starting")
-                        : std::to_string(workshop->done >> 20) + " of " + ws::sizeText(workshop->size);
+                    const auto done = installing ? std::string("Installing") : job.transfer == ws::Transfer::waiting ? std::string("Queued")
+                        : std::to_string(job.done >> 20) + " of " + ws::sizeText(job.size);
                     ImGui::TextUnformatted(done.c_str());
+                }
+                if (!map->summary.empty()) {
+                    ImGui::Dummy({0.f, 4.f});
+                    ImGui::TextWrapped("%s", map->summary.c_str());
                 }
             }
             menu.anchorScrolledFocus(mapScroll);

@@ -4,7 +4,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$version = '0.6.47'
+$version = '0.6.48'
 
 function Resolve-BakkesModFolder([string]$Requested) {
     if ($Requested) { return $Requested }
@@ -55,6 +55,7 @@ $rootAssets = @(
     'AerialShots.png',
     'Freestyle.png',
     'Workshop.png',
+    'AscendTrash.png',
     'DoubleTaps.png',
     'BetterTrainingWarmup.png',
     'BetterTrainingStats.png',

@@ -317,20 +317,20 @@
                         block.setMap(ids[static_cast<std::size_t>(at)]);
                         changed = true;
                     }
-                    const bool transferring = workshop->transfer != ws::Transfer::none && workshop->transfer != ws::Transfer::failed;
+                    const auto& job = workshop->progress(pick);
                     if (missing && ws::downloadableId(pick)) {
-                        if (transferring && workshop->transferId == pick) {
-                            const float share = workshop->transfer == ws::Transfer::installing ? 1.f : workshop->size
-                                ? static_cast<float>(static_cast<double>(workshop->done) / static_cast<double>(workshop->size)) : 0.f;
+                        if (job.active()) {
+                            const float share = job.transfer == ws::Transfer::installing ? 1.f : job.size
+                                ? static_cast<float>(static_cast<double>(job.done) / static_cast<double>(job.size)) : 0.f;
                             ImGui::Dummy({0.f, 4.f});
                             const auto bar = ImGui::GetCursorScreenPos();
                             pane.AddRectFilled(bar, {bar.x + available, bar.y + 8.f}, color(cardTint(theme, .34f)), 2.f);
                             if (share > 0.f) pane.AddRectFilled(bar, {bar.x + available * std::min(1.f, share), bar.y + 8.f}, color(theme.accent), 2.f);
                             ImGui::Dummy({available, 12.f});
-                        } else if (menu.button("Download###warmup_workshop_get", {130.f, 38.f}) && workshopMaps_ && !transferring)
+                        } else if (menu.button("Download###warmup_workshop_get", {130.f, 38.f}) && workshopMaps_)
                             workshopMaps_->download(pick);
-                        if (workshop->transfer == ws::Transfer::failed && workshop->transferId == pick)
-                            ImGui::TextWrapped("%s", workshop->problem.c_str());
+                        if (job.transfer == ws::Transfer::failed)
+                            ImGui::TextWrapped("%s", job.problem.c_str());
                     } else if (none || (missing && !ws::downloadableId(pick)) || (pick == training::workshopRandomFavorite && ws::choose(pick, settings.workshopFavorites, *workshop).empty())) {
                         ImGui::PushStyleColor(ImGuiCol_Text, theme.secondary);
                         ImGui::TextUnformatted(none ? "No maps installed" : missing ? "Map not installed" : "No favorite maps installed");
